@@ -44,7 +44,7 @@ export function TopupOrderDetailDialog({ order, evidenceUrl, evidenceError = fal
         <div className="grid items-start gap-5 md:grid-cols-2">
           <section className="min-w-0 space-y-2 text-sm" aria-label="Thông tin yêu cầu">
             <h3 className="mb-3 font-bold">Thông tin yêu cầu</h3>
-            <KeyValueRow label="Gói credit" value={order.packageName || "-"} />
+            {order.packageName?.trim() && <KeyValueRow label="Gói credit" value={order.packageName.trim()} />}
             <KeyValueRow label="Phương thức" value={displayPaymentMethod(order.paymentMethod)} />
             <KeyValueRow label="Tạo lúc" value={formatDate(order.createdAt)} />
             <KeyValueRow label="Thanh toán lúc" value={formatDate(order.paidAt)} />

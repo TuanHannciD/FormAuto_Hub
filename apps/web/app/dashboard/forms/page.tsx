@@ -1194,7 +1194,7 @@ export default function FormsPage() {
           return enabled ? <a key={label} aria-current={index === currentStep ? "step" : undefined} href={`#workflow-step-${index + 1}`} className={`${className} hover:border-primary hover:text-primary`}>{content}</a> : <span key={label} aria-current={index === currentStep ? "step" : undefined} aria-disabled="true" className={`${className} opacity-60`}>{content}</span>;
         })}
       </nav>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+      <div className={`grid items-start gap-5 ${analysis ? "xl:grid-cols-[minmax(0,1fr)_280px]" : ""}`}>
       <fieldset disabled={busy || topupBusy || isPasting} className="isolate m-0 min-w-0 space-y-5 border-0 p-0">
       <Card id="workflow-step-1" className="scroll-mt-24">
         <CardHeader>
@@ -1316,7 +1316,7 @@ export default function FormsPage() {
                     onToggle={() => setOpenRuleEditors((current) => ({ ...current, [question.id]: !(current[question.id] ?? true) }))}
                   />
                 ))}
-                <div id="workflow-step-3" role="region" aria-label="Tạo và gửi theo quy tắc" className="scroll-mt-24 sticky bottom-3 z-[200] flex flex-col gap-3 rounded-xl border border-info-border bg-info-surface p-4 shadow-sm sm:flex-row sm:items-end sm:justify-between">
+                <div id="workflow-step-3" role="region" aria-label="Tạo và gửi theo quy tắc" className="scroll-mt-24 workflow-action-bar flex flex-col gap-3 rounded-xl border border-info-border bg-info-surface p-4 shadow-sm sm:flex-row sm:items-end sm:justify-between">
                   <div className="w-full sm:w-auto">
                     <label htmlFor="rules-count" className="block text-sm font-semibold text-foreground">Số bản muốn gửi</label>
                     <p id="rules-count-help" className="mt-1 text-xs text-secondary-foreground">1–{PREVIEW_COUNT_MAX} bản · Gửi ngay, không có bước xem trước.</p>
@@ -1492,7 +1492,7 @@ export default function FormsPage() {
                 )}
               </div>
 
-              <div id="workflow-step-4" className="scroll-mt-24 sticky bottom-3 z-[200] rounded-xl border border-info-border bg-info-surface p-4 shadow-sm">
+              <div id="workflow-step-4" className="scroll-mt-24 workflow-action-bar rounded-xl border border-info-border bg-info-surface p-4 shadow-sm">
                 <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
                   <input
                     checked={confirmed}
@@ -1610,7 +1610,23 @@ export default function FormsPage() {
         </Card>
       )}
       </fieldset>
-      <WorkflowSummary title={analysis?.formTitle} questionCount={analysis?.questions.length ?? 0} mode={generationMode} requestedCount={generationMode === "rules" ? directRequestedCount ?? previewCount : generationResult?.requestedCount ?? previewCount} previewCount={generationMode === "rules" ? submission?.total ?? 0 : previews.length} sendCount={generationMode === "rules" ? submission?.total ?? previewCount : generationResult?.generatedCount} generationCredits={generationMode === "rules" ? undefined : generationResult?.creditsUsed} multiplier={aiCreditMultiplier} balance={creditBalance} posted={postedBalance} reserved={reservedBalance} creditsUsed={generationMode === "rules" ? submission?.fees?.settledCredits : generationResult?.creditsUsed} directSuccessCount={generationMode === "rules" ? submission?.successCount : undefined} directFailedCount={generationMode === "rules" ? submission?.failedCount : undefined} stale={generationMode === "rules" ? false : previewStale} />
+      {analysis && <WorkflowSummary
+        title={analysis.formTitle}
+        questionCount={analysis.questions.length}
+        mode={generationMode}
+        requestedCount={generationMode === "rules" ? directRequestedCount ?? previewCount : generationResult?.requestedCount ?? previewCount}
+        previewCount={generationMode === "rules" ? submission?.total ?? 0 : previews.length}
+        maximumSendCredits={submission?.fees?.maximumSendCredits ?? (generationMode === "rules" ? submission?.total ?? previewCount : generationResult?.generatedCount ?? previewCount)}
+        generationCredits={generationMode === "rules" ? undefined : generationResult?.creditsUsed}
+        multiplier={aiCreditMultiplier}
+        balance={creditBalance}
+        posted={postedBalance}
+        reserved={reservedBalance}
+        settledSendCredits={submission?.fees?.settledCredits ?? (submission || isSending || directCommand || aiCommand ? undefined : 0)}
+        directSuccessCount={generationMode === "rules" ? submission?.successCount : undefined}
+        directFailedCount={generationMode === "rules" ? submission?.failedCount : undefined}
+        stale={generationMode !== "rules" && previewStale}
+      />}
       </div>
     </div>
   );

@@ -51,7 +51,7 @@ export function ManualGrantHistory({ refreshKey }: { refreshKey: number }) {
         </form>
         <div aria-busy={loading}>
           {error ? <Alert>Không tải được lịch sử. Bấm “Làm mới” để thử lại.</Alert> : loading ? <p className="py-5 text-sm text-muted-foreground">Đang tải lịch sử cộng credit...</p> : <>
-            <BaseTable items={data?.items ?? []} columns={columns} getRowKey={item => item.id} minWidthClassName="min-w-[1000px]"
+            <BaseTable items={data?.items ?? []} columns={columns} getRowKey={item => item.id} minTableWidth={1000}
               emptyTitle="Chưa có giao dịch cộng credit phù hợp" emptyDetail="Các khoản admin cộng trực tiếp sẽ được ghi tại đây."
               mobileFooter={item => <Button type="button" variant="secondary" className="w-full" onClick={() => open(item)}>Xem chi tiết cộng credit</Button>} />
             <PaginationControls page={data?.page ?? page} totalPages={data?.totalPages ?? 0} totalItems={data?.totalItems ?? 0}

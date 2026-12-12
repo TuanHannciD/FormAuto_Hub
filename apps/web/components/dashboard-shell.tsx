@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { getSessionBoundary, getStoredSession, hasUsableSession, logoutCurrentSession, type AuthSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { getTopupLoginIntent } from "@/lib/topup-navigation";
 import { AccountMenu } from "@/components/account-menu";
 import { ShellLayout, shellNavItemStyles, shellNavActiveStyles } from "./shell-layout";
 
@@ -40,7 +41,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       setBoundary(getSessionBoundary());
       setSession(hasUsableSession() ? nextSession : null);
       if (!hasUsableSession()) {
-        router.replace("/login?reason=session-expired");
+        const intent = getTopupLoginIntent(pathname, window.location.hash);
+        router.replace(intent ? `/login?reason=session-expired&intent=${intent}` : "/login?reason=session-expired");
       }
       setIsChecking(false);
     }
@@ -52,7 +54,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("storage", syncSession);
       window.removeEventListener("formauto-auth-session-changed", syncSession);
     };
-  }, [router]);
+  }, [pathname, router]);
 
   useEffect(() => {
     if (!isChecking && session && session.role !== "Admin" && pathname.startsWith("/dashboard/nckh")) {
@@ -118,7 +120,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <ShellLayout subtitle="Bảng điều khiển" navigation={navigation} mobileOpen={isMobileNavOpen} onMobileChange={setIsMobileNavOpen}
+  return <ShellLayout subtitle="Bảng điều khiển" navigation={navigation} mobileOpen={isMobileNavOpen} onMobileChange={setIsMobileNavOpen} wide={pathname.startsWith("/dashboard/nckh/forms/")}
     heading={<p className="min-w-0 truncate text-xs text-secondary-foreground">Chào bạn, <strong className="text-foreground">{session.fullName}</strong></p>}
     actions={<>
       <Link href="/dashboard/top-up" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-primary transition hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-10"><CreditCard aria-hidden="true" size={18} /><span className="hidden sm:inline">Nạp credit</span><span className="sr-only sm:hidden">Nạp credit</span></Link>

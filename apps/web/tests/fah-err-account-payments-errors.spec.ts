@@ -124,7 +124,7 @@ test("ERR015 checkout redirects even when subsequent list reads would fail", asy
     return false;
   });
   await page.goto("/dashboard/top-up");
-  await page.getByRole("button", { name: "Tạo liên kết thanh toán", exact: true }).click();
+  await page.getByRole("button", { name: "Thanh toán qua PayOS", exact: true }).click();
   await expect(page).toHaveURL(/\/payment\/payos\/return\?status=PENDING$/);
   expect(posts).toBe(1); expect(listReadsAfterPost).toBe(0); expect(observed.errors).toEqual([]);
 });

@@ -139,6 +139,43 @@ main.app-aura-bg > :not(header) {
   background-size: 100% 720px;
 }
 
+@media (min-width: 1536px) {
+  .landing-page {
+    --landing-gutter: max(92px, calc((100% - 1440px) / 2));
+  }
+
+  .landing-page .landing-frame {
+    padding-inline: var(--landing-gutter);
+  }
+
+  .landing-page .landing-final-cta {
+    margin-inline: var(--landing-gutter);
+  }
+
+  .landing-page .landing-hero {
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr);
+    column-gap: 64px;
+  }
+
+  .landing-page .landing-hero h1 {
+    font-size: 48px;
+  }
+
+  .landing-page .landing-illustration {
+    width: 364px;
+    padding: 22px;
+    transform: rotate(-1deg);
+  }
+}
+
+@media (min-width: 768px) and (min-height: 769px) {
+  .workflow-action-bar {
+    position: sticky;
+    bottom: .75rem;
+    z-index: 200;
+  }
+}
+
 main.app-aura-bg.landing-page::before,
 main.app-aura-bg.landing-page::after {
   content: none;

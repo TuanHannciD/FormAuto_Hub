@@ -325,9 +325,9 @@ export default function AdminManualCreditsPage() {
             getRowKey={(item) => item.id}
             emptyTitle="Chưa có yêu cầu đối soát"
             emptyDetail="Yêu cầu mới sẽ xuất hiện sau khi người dùng gửi ghi chú chuyển khoản."
-            minWidthClassName="min-w-[980px]"
+            minTableWidth={980}
             mobileFooter={(item) => (
-              <><p className="break-words py-2 text-xs text-muted-foreground">Gói: {item.packageName || "—"}</p><Button className="w-full" type="button" variant="secondary" onClick={() => { setRejectReason(""); setSelectedRequestId(item.id); }}>
+              <><p className="break-words py-2 text-xs text-muted-foreground">Gói: {item.packageName || "—"}</p><Button className="w-full" type="button" variant="secondary" aria-label="Xem chi tiết yêu cầu" onClick={() => { setRejectReason(""); setSelectedRequestId(item.id); }}>
                 Xem chi tiết
               </Button></>
             )}

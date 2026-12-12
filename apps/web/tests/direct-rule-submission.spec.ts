@@ -66,8 +66,8 @@ async function addSession(page: Page) {
 }
 
 async function analyze(page: Page) {
-  await page.getByLabel("Link Google Form").fill(analysis.formUrl);
-  await page.getByRole("button", { name: "Phân tích biểu mẫu", exact: true }).click();
+  await page.getByLabel("Đường dẫn Google Form").fill(analysis.formUrl);
+  await page.getByRole("button", { name: "Kiểm tra biểu mẫu", exact: true }).click();
   await expect(page.getByRole("button", { name: "Có", exact: true })).toBeVisible();
 }
 
@@ -150,7 +150,7 @@ test("unknown transport and refresh check the same command without saving rules 
       else throw new Error("A recovery must never POST again");
       return true;
     }
-    if (path.includes("/submissions/jobs/")) { await route.fulfill({ json: job(1, commandIds[0]) }); return true; }
+    if (path.endsWith(`/submissions/jobs/${commandIds[0]}`)) { await route.fulfill({ json: job(1, commandIds[0]) }); return true; }
     return false;
   });
 
@@ -164,7 +164,7 @@ test("unknown transport and refresh check the same command without saving rules 
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("formauto.directRuleCommand.direct-rule-user") ?? "null"));
   expect(stored).toMatchObject({ projectId, count: 1, commandId: commandIds[0] });
   await page.getByRole("button", { name: "Kiểm tra kết quả gửi", exact: true }).click();
-  await expect(page.getByText(commandIds[0], { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kết quả gửi", exact: true })).toBeVisible();
   expect(commandIds).toEqual([commandIds[0]]);
   expect(ruleWrites).toBe(1);
 });
@@ -187,7 +187,7 @@ test("503 retains the command and retry reuses it without saving rules again", a
       else throw new Error("A recovery must never POST again");
       return true;
     }
-    if (path.includes("/submissions/jobs/")) { await route.fulfill({ json: job(1, commandIds[0]) }); return true; }
+    if (path.endsWith(`/submissions/jobs/${commandIds[0]}`)) { await route.fulfill({ json: job(1, commandIds[0]) }); return true; }
     return false;
   });
 
@@ -198,7 +198,7 @@ test("503 retains the command and retry reuses it without saving rules again", a
   await expect(page.getByRole("button", { name: "Tạo và gửi ngay", exact: true })).toBeDisabled();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("formauto.directRuleCommand.direct-rule-user") ?? "null")?.commandId)).toBe(commandIds[0]);
   await page.getByRole("button", { name: "Kiểm tra kết quả gửi", exact: true }).click();
-  await expect(page.getByText(commandIds[0], { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kết quả gửi", exact: true })).toBeVisible();
   expect(commandIds).toEqual([commandIds[0]]);
   expect(ruleWrites).toBe(1);
 });
@@ -233,7 +233,7 @@ test("post-admission 400 reconciles the existing job by command ID", async ({ pa
   await page.getByRole("button", { name: "Tạo và gửi ngay", exact: true }).click();
   await expect.poll(() => postCalls).toBe(1);
   await expect.poll(() => getCalls).toBe(1);
-  await expect(page.getByText(commandId, { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kết quả gửi", exact: true })).toBeVisible();
   expect({ ruleWrites, postCalls, getCalls }).toEqual({ ruleWrites: 1, postCalls: 1, getCalls: 1 });
   expect(await page.evaluate(() => localStorage.getItem("formauto.directRuleCommand.direct-rule-user"))).toBeNull();
 });
@@ -511,13 +511,13 @@ test("mixed result distinguishes generated attempts, successes, failures, and cr
   await expect(result).toContainText("thành công 1");
   await expect(result).toContainText("Thất bại 3");
   await expect(result).toContainText("thiếu 1");
-  await expect(page.getByRole("complementary", { name: "Tóm tắt lượt tạo" })).toContainText("Đã tạo/nhận xử lý4");
+  await expect(page.getByRole("complementary", { name: "Tóm tắt lượt tạo" })).toContainText("Đã nhận xử lý4");
   await expect(page.getByRole("complementary", { name: "Tóm tắt lượt tạo" })).toContainText("Gửi thành công1");
 });
 
 for (const mode of [
-  { button: /AI mặc định.*Tạo 1/, backend: "Option2" },
-  { button: /AI tùy chỉnh.*Tạo 2/, backend: "Option3" }
+  { button: /AI mặc định/, backend: "Option2" },
+  { button: /AI tùy chỉnh/, backend: "Option3" }
 ]) test(`AI ${mode.backend} still requires preview and confirmation before common send`, async ({ page }) => {
   await addSession(page);
   let commonPayload: Record<string, unknown> | null = null;

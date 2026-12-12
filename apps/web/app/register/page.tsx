@@ -107,7 +107,7 @@ export default function RegisterPage() {
         </label>
         {formError && <p role="alert" className="rounded-xl bg-destructive-surface px-4 py-3 text-sm text-destructive">{formError}</p>}
         <Button className="w-full" size="lg" type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Đang tạo tài khoản..." : "Tạo tài khoản và nhận 5 credit"}
+          {isSubmitting ? "Đang tạo tài khoản..." : "Tạo tài khoản"}
         </Button>
       </form>
       <p className="mt-5 flex items-start gap-2 text-[11px] leading-5 text-secondary-foreground"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0" />Bằng việc tạo tài khoản, bạn xác nhận sẽ sử dụng công cụ với biểu mẫu mà mình có quyền vận hành.</p>

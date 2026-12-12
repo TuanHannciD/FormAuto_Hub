@@ -31,9 +31,9 @@ test("saved AI previews remain readable and require confirmation on short mobile
     answers: Array.from({ length: 30 }, (_, index) => ({ ...preview("mobile-ai-1").answers[0], questionId: `q${index}`, label: `${index + 1}. ${longLabel}`, values: ["Câu trả lời đã lưu, giữ nguyên nội dung để xem lại trước khi gửi."] }))
   }] } }));
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.getByLabel("Link Google Form").fill(analysis.formUrl);
-  await page.getByRole("button", { name: "Phân tích biểu mẫu", exact: true }).click();
-  await page.getByRole("button", { name: /AI mặc định.*Tạo 1/ }).click();
+  await page.getByLabel("Đường dẫn Google Form").fill(analysis.formUrl);
+  await page.getByRole("button", { name: "Kiểm tra biểu mẫu", exact: true }).click();
+  await page.getByRole("button", { name: /AI mặc định/ }).click();
   await page.getByRole("button", { name: /Tạo.*preview|Tạo.*xem trước/i }).click();
   const listToggle = page.getByRole("button", { name: /Danh sách bản xem trước/ });
   await expect(listToggle).toBeVisible();
@@ -102,8 +102,8 @@ async function setup(page: Page) {
 }
 
 async function analyzeAndSend(page: Page, count = 1) {
-  await page.getByLabel("Link Google Form").fill(analysis.formUrl);
-  await page.getByRole("button", { name: "Phân tích biểu mẫu", exact: true }).click();
+  await page.getByLabel("Đường dẫn Google Form").fill(analysis.formUrl);
+  await page.getByRole("button", { name: "Kiểm tra biểu mẫu", exact: true }).click();
   await expect(page.getByRole("button", { name: "Có", exact: true })).toBeVisible();
   await page.locator('input[type="number"]').fill(String(count));
   await page.getByRole("button", { name: "Tạo và gửi ngay", exact: true }).click();
@@ -112,8 +112,8 @@ async function analyzeAndSend(page: Page, count = 1) {
 
 test("rules sends the currently displayed configuration without a preview confirmation step", async ({ page }) => {
   const api = await setup(page);
-  await page.getByLabel("Link Google Form").fill(analysis.formUrl);
-  await page.getByRole("button", { name: "Phân tích biểu mẫu", exact: true }).click();
+  await page.getByLabel("Đường dẫn Google Form").fill(analysis.formUrl);
+  await page.getByRole("button", { name: "Kiểm tra biểu mẫu", exact: true }).click();
   await page.getByRole("button", { name: "Không", exact: true }).click();
   await page.locator('input[type="number"]').fill("2");
   await page.getByRole("button", { name: "Tạo và gửi ngay", exact: true }).click();
@@ -124,8 +124,8 @@ test("rules sends the currently displayed configuration without a preview confir
 
 test("rules step navigation targets existing sections", async ({ page }) => {
   await setup(page);
-  await page.getByLabel("Link Google Form").fill(analysis.formUrl);
-  await page.getByRole("button", { name: "Phân tích biểu mẫu", exact: true }).click();
+  await page.getByLabel("Đường dẫn Google Form").fill(analysis.formUrl);
+  await page.getByRole("button", { name: "Kiểm tra biểu mẫu", exact: true }).click();
   await expect(page.getByRole("button", { name: "Tạo và gửi ngay", exact: true })).toBeEnabled();
   const missing = await page.getByRole("navigation", { name: "Các bước tự động hóa" }).locator("a").evaluateAll(links => links.map(link => (link as HTMLAnchorElement).hash).filter(hash => !document.querySelector(hash)));
   expect(missing).toEqual([]);
@@ -134,8 +134,8 @@ test("rules step navigation targets existing sections", async ({ page }) => {
 test("rules with no supported questions never links to an absent action", async ({ page }) => {
   await setup(page);
   await page.route("**/api/forms/analyze", route => route.fulfill({ json: { ...analysis, questions: [] } }));
-  await page.getByLabel("Link Google Form").fill(analysis.formUrl);
-  await page.getByRole("button", { name: "Phân tích biểu mẫu", exact: true }).click();
+  await page.getByLabel("Đường dẫn Google Form").fill(analysis.formUrl);
+  await page.getByRole("button", { name: "Kiểm tra biểu mẫu", exact: true }).click();
   await expect(page.getByText("Không có câu hỏi được hỗ trợ", { exact: true })).toBeVisible();
   const missing = await page.getByRole("navigation", { name: "Các bước tự động hóa" }).locator("a").evaluateAll(links => links.map(link => (link as HTMLAnchorElement).hash).filter(hash => !document.querySelector(hash)));
   expect(missing).toEqual([]);
@@ -145,24 +145,24 @@ test("AI summary uses active request count after direct mode", async ({ page }) 
   await setup(page);
   await analyzeAndSend(page, 2);
   await page.route("**/ai-prompt-profile?*", route => route.fulfill({ status: 404 }));
-  await page.getByRole("button", { name: /AI mặc định.*Tạo 1/ }).click();
+  await page.getByRole("button", { name: /AI mặc định/ }).click();
   await page.locator('input[type="number"]').fill("3");
   const summary = page.getByRole("complementary", { name: "Tóm tắt lượt tạo" });
-  await expect(summary.locator("dl > div").filter({ hasText: "Số lượt yêu cầu" })).toHaveText("Số lượt yêu cầu3");
+  await expect(summary.locator("dl > div").filter({ hasText: "Số bản trả lời" })).toHaveText("Số bản trả lời3");
   await expect(summary.locator("dl > div").filter({ hasText: "Phí tạo dự kiến" })).toHaveText("Phí tạo dự kiến3 credit");
 });
 
 test("quantity and cost context are available by label at each generation action", async ({ page }) => {
   await setup(page);
   await page.route("**/ai-prompt-profile?*", route => route.fulfill({ status: 404 }));
-  await page.getByLabel("Link Google Form").fill(analysis.formUrl);
-  await page.getByRole("button", { name: "Phân tích biểu mẫu", exact: true }).click();
-  await expect(page.getByLabel("Số lượt cần gửi", { exact: true })).toBeVisible();
+  await page.getByLabel("Đường dẫn Google Form").fill(analysis.formUrl);
+  await page.getByRole("button", { name: "Kiểm tra biểu mẫu", exact: true }).click();
+  await expect(page.getByLabel("Số bản muốn gửi", { exact: true })).toBeVisible();
   let region = page.getByRole("region", { name: "Tạo và gửi theo quy tắc" });
   await expect(region).toContainText("20 credit khả dụng");
-  await expect(region).toContainText("Phí gửi tối đa: 1 credit");
-  await page.getByRole("button", { name: /AI mặc định.*Tạo 1/ }).click();
-  await page.getByLabel("Số bản xem trước", { exact: true }).fill("3");
+  await expect(region).toContainText("Gửi tối đa 1 credit");
+  await page.getByRole("button", { name: /AI mặc định/ }).click();
+  await page.getByLabel("Số bản muốn tạo", { exact: true }).fill("3");
   region = page.getByRole("region", { name: "Tạo bản xem trước AI" });
   await expect(region).toContainText("Phí tạo dự kiến: 3 credit");
   await expect(region).toContainText("20 credit khả dụng");
@@ -171,13 +171,13 @@ test("quantity and cost context are available by label at each generation action
 
 test("changing form URL clears previous analysis even when the next analysis fails", async ({ page }) => {
   const api = await setup(page);
-  await page.getByLabel("Link Google Form").fill(analysis.formUrl);
-  await page.getByRole("button", { name: "Phân tích biểu mẫu", exact: true }).click();
+  await page.getByLabel("Đường dẫn Google Form").fill(analysis.formUrl);
+  await page.getByRole("button", { name: "Kiểm tra biểu mẫu", exact: true }).click();
   api.failAnalysis();
-  await page.getByLabel("Link Google Form").fill("https://docs.google.com/forms/d/e/invalid/viewform");
+  await page.getByLabel("Đường dẫn Google Form").fill("https://docs.google.com/forms/d/e/invalid/viewform");
   await expect(page.getByRole("button", { name: "Có", exact: true })).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
-  await page.getByRole("button", { name: "Phân tích biểu mẫu", exact: true }).click();
+  await page.getByRole("button", { name: "Kiểm tra biểu mẫu", exact: true }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Tạo và gửi ngay", exact: true })).toHaveCount(0);
 });
@@ -189,15 +189,15 @@ test("AI partial results without credit shortage report actual previews and cost
     runId: "ai-run", status: "Partial", requestedCount: 3, generatedCount: 1,
     generationBatchId: "fixture-batch", credits: { balance: 19, reserved: 0, available: 19 }, generationFeePerResponse: 1, multiplier: 1, creditsUsed: 1, missingCredits: 0, balanceAfter: 18, generatedPreviewIds: ["ai-1"]
   } }));
-  await page.getByLabel("Link Google Form").fill(analysis.formUrl);
-  await page.getByRole("button", { name: "Phân tích biểu mẫu", exact: true }).click();
-  await page.getByRole("button", { name: /AI mặc định.*Tạo 1/ }).click();
+  await page.getByLabel("Đường dẫn Google Form").fill(analysis.formUrl);
+  await page.getByRole("button", { name: "Kiểm tra biểu mẫu", exact: true }).click();
+  await page.getByRole("button", { name: /AI mặc định/ }).click();
   await page.locator('input[type="number"]').fill("3");
   await page.getByRole("button", { name: /Tạo.*preview|Tạo.*xem trước/i }).click();
   await expect(page.getByRole("status").filter({ hasText: "Đã tạo 1/3" })).toContainText("Đã trừ 1 credit");
   await expect(page.getByRole("status").filter({ hasText: "Đã tạo 1/3" })).toContainText("Chưa tạo đủ");
   const partialSummary = page.getByRole("complementary", { name: "Tóm tắt lượt tạo" });
-  await expect(partialSummary.locator("dl > div").filter({ hasText: "Phí tạo đã trả" })).toHaveText("Phí tạo đã trả1 credit");
+  await expect(partialSummary.locator("dl > div").filter({ hasText: "Phí tạo đã trừ" })).toHaveText("Phí tạo đã trừ1 credit");
   await expect(partialSummary.locator("dl > div").filter({ hasText: "Phí gửi tối đa" })).toHaveText("Phí gửi tối đa1 credit");
   await expect(page.getByRole("button", { name: "Nạp thêm credit", exact: true })).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toBeEnabled();
@@ -239,8 +239,8 @@ test("sticky generation actions remain clickable above expanded question editors
     ...analysis,
     questions: Array.from({ length: 4 }, (_, index) => ({ ...analysis.questions[0], id: `q${index}`, orderIndex: index }))
   } }));
-  await page.getByLabel("Link Google Form").fill(analysis.formUrl);
-  await page.getByRole("button", { name: "Phân tích biểu mẫu", exact: true }).click();
+  await page.getByLabel("Đường dẫn Google Form").fill(analysis.formUrl);
+  await page.getByRole("button", { name: "Kiểm tra biểu mẫu", exact: true }).click();
   const action = page.getByRole("button", { name: "Tạo và gửi ngay", exact: true });
   await expect(action).toBeEnabled();
   for (const top of [300, 600, 900]) {

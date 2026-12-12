@@ -4,6 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 const profile = { id: "fixture", email: "fixture@example.invalid", fullName: "UI Fixture", role: "Admin", createdAt: "2026-10-07T00:00:00Z" };
 const stats = { totalRuns: 10, successfulRuns: 8, failedRuns: 2, totalCreditsUsed: 20, totalPreviewsGenerated: 10, totalUsers: 1, modeBreakdown: [], recentRuns: [], usageByDay: [], providerPerformance: [], topUsers: [] };
 
+const dashboardSummary = { currentCreditBalance: 10, availableCreditBalance: 10, reservedCreditBalance: 0, totalCreditsDeposited: 10, totalCreditsUsed: 0, pendingTopupOrders: 0, recentTopupOrders: [], recentUsageLogs: [] };
+
 async function setup(page: Page) {
   await page.addInitScript(() => localStorage.setItem("formauto.auth.session", JSON.stringify({
     userId: "fixture", email: "fixture@example.invalid", fullName: "UI Fixture", role: "Admin",
@@ -14,6 +16,7 @@ async function setup(page: Page) {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() !== "GET") writes.push(request.postDataJSON());
+    if (path === "/api/dashboard/summary") return route.fulfill({ json: dashboardSummary });
     await route.fulfill({ json: path === "/api/profile" ? { ...profile, ...(request.method() === "PUT" ? request.postDataJSON() : {}) }
       : path.includes("ai-usage") ? stats : { items: [], page: 1, pageSize: 20, totalItems: 0, totalPages: 0 } });
   });
@@ -103,13 +106,13 @@ test("topup detail popups share closing motion in dashboard, admin and routed de
   await page.route("**/api/topup-orders", route => route.fulfill({ json: { items: [order] } }));
   await page.route("**/api/topup-orders/popup-order", route => route.fulfill({ json: order }));
   await page.route("**/api/admin/topup-orders/manual", route => route.fulfill({ json: [order] }));
-  await page.route("**/api/dashboard/summary", route => route.fulfill({ json: { currentCreditBalance: 10, totalCreditsDeposited: 10, totalCreditsUsed: 0, pendingTopupOrders: 0, recentTopupOrders: [order], recentUsageLogs: [] } }));
+  await page.route("**/api/dashboard/summary", route => route.fulfill({ json: { ...dashboardSummary, recentTopupOrders: [order] } }));
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   for (const path of ["/dashboard/top-up", "/admin/manual-credits", "/dashboard/top-up/popup-order"]) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
-    if (!path.endsWith("popup-order")) await page.getByRole("row").filter({ hasText: order.packageName }).getByRole("button").last().click();
+    if (!path.endsWith("popup-order")) await page.getByRole("button", { name: /^Xem chi tiết( yêu cầu)?$/ }).click();
     const dialog = page.getByRole("dialog", { name: "Chi tiết yêu cầu nạp", exact: true });
     await expect(dialog).toHaveAttribute("data-popup-phase", "open");
     await expect(dialog).toContainText(order.packageName);
@@ -141,7 +144,7 @@ test("admin approval retains the popup long enough to animate its automatic clos
   await page.route("**/api/admin/topup-orders/manual", route => route.fulfill({ json: [{ ...order, status: approved ? "Approved" : "Pending" }] }));
   await page.route("**/api/admin/topup-orders/approve-popup/approve", async route => { approved = true; await route.fulfill({ json: {} }); });
   await page.goto("/admin/manual-credits");
-  await page.getByRole("row").filter({ hasText: order.packageName }).getByRole("button").last().click();
+  await page.getByRole("button", { name: "Xem chi tiết yêu cầu", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Chi tiết yêu cầu nạp" });
   await expect(dialog).toHaveAttribute("data-popup-phase", "open");
   const frames = await dialog.evaluate(async element => {

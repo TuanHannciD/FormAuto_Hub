@@ -11,6 +11,7 @@ async function setup(page: Page) {
     const path = new URL(route.request().url()).pathname;
     return route.fulfill({ json: path === "/api/profile"
       ? { id: "compact-fixture", email: "compact@example.test", fullName: "Người dùng thử", role: "Admin", createdAt: "2026-10-07T00:00:00Z", googleLinked: false }
+      : path === "/api/dashboard/summary" ? { currentCreditBalance: 5, availableCreditBalance: 5, reservedCreditBalance: 0, totalCreditsDeposited: 5, totalCreditsUsed: 0, pendingTopupOrders: 0, recentUsageLogs: [], recentTopupOrders: [] }
       : { items: [], page: 1, pageSize: 20, totalItems: 0, totalPages: 0 } });
   });
 }
@@ -33,11 +34,11 @@ test("operating shell leaves a compact readable start for the actual task", asyn
   await setup(page);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/dashboard");
-  const topbar = page.locator("main > header");
+  const topbar = page.locator("main header").first();
   const height = (await topbar.boundingBox())!.height;
   expect(height).toBeGreaterThanOrEqual(56);
   expect(height).toBeLessThanOrEqual(64);
-  const metric = page.getByText("Credit hiện có", { exact: true });
+  const metric = page.getByText("Credit khả dụng", { exact: true });
   const fontSize = await metric.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
   expect(fontSize).toBeGreaterThanOrEqual(12);
   const paddingTop = await topbar.locator("+ div").evaluate(element => parseFloat(getComputedStyle(element).paddingTop));
@@ -50,12 +51,13 @@ test("320px shell and account popup remain reachable with keyboard and touch-siz
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/dashboard");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  for (const control of [page.getByRole("button", { name: "Mở menu", exact: true }), page.getByRole("button", { name: "Tìm", exact: true }), page.getByRole("link", { name: "Nạp credit", exact: true })]) {
+  for (const control of [page.getByRole("button", { name: "Mở menu", exact: true }), page.getByRole("link", { name: "Nạp credit", exact: true }).first()]) {
     const box = (await control.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.width).toBeGreaterThanOrEqual(44);
   }
-  const contrast = await page.getByPlaceholder("Tìm theo loại, mô tả, nguồn tham chiếu...").evaluate(element => {
+  await page.goto("/dashboard/forms");
+  const contrast = await page.getByLabel("Đường dẫn Google Form").evaluate(element => {
     const luminance = (color: string) => {
       const [red, green, blue] = color.match(/[\d.]+/g)!.slice(0, 3).map(value => {
         const channel = Number(value) / 255;
@@ -68,6 +70,7 @@ test("320px shell and account popup remain reachable with keyboard and touch-siz
     return (Math.max(text, surface) + 0.05) / (Math.min(text, surface) + 0.05);
   });
   expect(contrast).toBeGreaterThanOrEqual(4.5);
+  await page.goto("/dashboard");
   const trigger = page.getByRole("button", { name: "Menu tài khoản", exact: true });
   await trigger.focus();
   await page.keyboard.press("Enter");

@@ -141,7 +141,7 @@ export default function AdminPaymentsPage() {
             emptyTitle={payments.length === 0 ? "Chưa có thanh toán" : "Không có thanh toán phù hợp"}
             emptyDetail={payments.length === 0 ? "Thanh toán PayOS sẽ xuất hiện sau khi user tạo yêu cầu nạp credit." : "Đổi từ khóa, trạng thái hoặc phương thức để xem thêm kết quả."}
             mobileFooter={item => <details className="border-t border-border pt-2 text-xs"><summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary">Chi tiết giao dịch</summary><p className="pb-2">Webhook gần nhất: {item.lastWebhookAt ? formatDate(item.lastWebhookAt) : "Chưa có"}</p></details>}
-            minWidthClassName="min-w-[860px]"
+            minTableWidth={860}
           />}
         </CardContent>
       </Card>

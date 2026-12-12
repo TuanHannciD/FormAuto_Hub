@@ -17,9 +17,10 @@ function ShellBrand({ subtitle }: { subtitle: string }) {
   </Link>;
 }
 
-export function ShellLayout({ children, navigation, subtitle, heading, actions, mobileOpen, onMobileChange }: {
+export function ShellLayout({ children, navigation, subtitle, heading, actions, mobileOpen, onMobileChange, wide = false }: {
   children: ReactNode; navigation: ReactNode; subtitle: string; heading: ReactNode; actions: ReactNode;
   mobileOpen: boolean; onMobileChange: (open: boolean) => void;
+  wide?: boolean;
 }) {
   const menuId = useId();
   useEffect(() => {
@@ -46,14 +47,16 @@ export function ShellLayout({ children, navigation, subtitle, heading, actions, 
       </DialogContent>
     </Dialog>
     <main className="min-w-0 pt-4 lg:pl-[260px]">
-      <header className="sticky top-4 z-10 mx-4 flex min-h-[60px] items-center justify-between gap-2 rounded-2xl border border-border bg-surface/95 px-3 backdrop-blur sm:mx-6 sm:gap-3 sm:px-5 xl:mx-12">
-        <div className="flex min-w-0 items-center gap-3">
-          <Button type="button" variant="secondary" aria-label="Mở menu" aria-expanded={mobileOpen} aria-controls={menuId} className="h-11 w-11 shrink-0 rounded-xl px-0 lg:hidden" onClick={() => onMobileChange(true)}><Menu aria-hidden="true" size={20} /></Button>
-          {heading}
-        </div>
-        <div className="flex shrink-0 items-center gap-2">{actions}</div>
-      </header>
-      <div className="mx-auto w-full max-w-[1260px] px-4 py-5 sm:px-6 sm:py-6 xl:px-12">{children}</div>
+      <div className={`w-full px-4 sm:px-6 xl:px-12 ${wide ? "max-w-[1616px]" : "max-w-[1376px]"}`}>
+        <header className="sticky top-4 z-10 flex min-h-[60px] items-center justify-between gap-2 rounded-2xl border border-border bg-surface/95 px-3 backdrop-blur sm:gap-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button type="button" variant="secondary" aria-label="Mở menu" aria-expanded={mobileOpen} aria-controls={menuId} className="h-11 w-11 shrink-0 rounded-xl px-0 lg:hidden" onClick={() => onMobileChange(true)}><Menu aria-hidden="true" size={20} /></Button>
+            {heading}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">{actions}</div>
+        </header>
+        <div className="py-5 sm:py-6">{children}</div>
+      </div>
     </main>
   </div>;
 }

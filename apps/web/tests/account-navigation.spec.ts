@@ -15,7 +15,9 @@ async function setup(page: Page) {
     if (request.method() !== "GET") writes.push({ path, method: request.method(), body: request.postData() ? request.postDataJSON() : null });
     await route.fulfill({ json: path === "/api/profile" ? { ...profile, ...(request.method() === "PUT" ? request.postDataJSON() : {}) }
       : path === "/api/profile/change-password" ? { changed: true }
-      : path === "/api/auth/logout" ? {} : { items: [], totalItems: 0, page: 1, totalPages: 0 } });
+      : path === "/api/auth/logout" ? {}
+      : path === "/api/dashboard/summary" ? { currentCreditBalance: 5, availableCreditBalance: 5, reservedCreditBalance: 0, totalCreditsDeposited: 5, totalCreditsUsed: 0, pendingTopupOrders: 0, recentUsageLogs: [], recentTopupOrders: [] }
+      : { items: [], totalItems: 0, page: 1, totalPages: 0 } });
   });
   return writes;
 }
@@ -207,7 +209,7 @@ test("dashboard keeps summary while standalone history destinations are retired"
   const navigation = page.getByRole("navigation", { name: "Điều hướng bảng điều khiển" });
   await expect(navigation.getByRole("link", { name: "Lịch sử sử dụng", exact: true })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "Giao dịch credit", exact: true })).toHaveCount(0);
-  await expect(page.getByText("Credit hiện có", { exact: true })).toBeVisible();
+  await expect(page.getByText("Credit khả dụng", { exact: true })).toBeVisible();
   for (const path of ["/dashboard/usage-logs", "/dashboard/credit-transactions"]) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(404);

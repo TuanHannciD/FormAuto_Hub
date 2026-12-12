@@ -9,6 +9,7 @@ import { Button, Input } from "@/components/ui";
 import { ApiError, apiFetch, type AuthTokenResponse } from "@/lib/api";
 import { clearStoredSession, getStoredSession, hasUsableSession, saveSession } from "@/lib/auth";
 import { readableError } from "@/lib/toast";
+import { getTopupLoginDestination } from "@/lib/topup-navigation";
 import { toast } from "sonner";
 
 function authErrorMessage(error: unknown) {
@@ -34,6 +35,9 @@ function googleAuthErrorMessage(error: unknown) {
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const intent = searchParams.get("intent");
+  const topupDestination = getTopupLoginDestination(intent);
+  const destination = topupDestination ?? "/dashboard";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -41,7 +45,7 @@ function LoginContent() {
 
   useEffect(() => {
     if (hasUsableSession()) {
-      router.replace("/dashboard");
+      router.replace(destination);
       return;
     }
     if (getStoredSession()) {
@@ -49,9 +53,9 @@ function LoginContent() {
     }
     if (searchParams.get("reason") === "session-expired") {
       toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", { id: "session-expired" });
-      router.replace("/login");
+      router.replace(topupDestination ? `/login?intent=${intent}` : "/login");
     }
-  }, [router, searchParams]);
+  }, [destination, intent, router, searchParams, topupDestination]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -65,7 +69,7 @@ function LoginContent() {
         json: { email, password }
       });
       saveSession(session);
-      router.replace("/dashboard");
+      router.replace(destination);
     } catch (error) {
       const message = authErrorMessage(error);
       setFormError(message);
@@ -86,7 +90,7 @@ function LoginContent() {
           json: { idToken }
         });
         saveSession(session);
-        router.replace("/dashboard");
+        router.replace(destination);
       } catch (error) {
         const message = googleAuthErrorMessage(error);
         setFormError(message);
@@ -95,7 +99,7 @@ function LoginContent() {
         setIsSubmitting(false);
       }
     },
-    [router]
+    [destination, router]
   );
 
   return (

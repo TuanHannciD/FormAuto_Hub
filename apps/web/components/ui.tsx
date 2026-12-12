@@ -61,7 +61,7 @@ export function PageHeader({
 }
 
 export function MobileRecordList({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("min-w-0 space-y-2 md:hidden", className)} {...props} />;
+  return <div className={cn("min-w-0 space-y-2", className)} {...props} />;
 }
 
 export function MobileRecord({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

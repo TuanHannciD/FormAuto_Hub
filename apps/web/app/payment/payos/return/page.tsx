@@ -5,7 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Alert, Button, Card, CardContent, CardHeader, CardTitle, KeyValueRow } from "@/components/ui";
 import { buttonStyles } from "@/components/ui-styles";
-import { displayStatus } from "@/lib/labels";
+import { topupHistoryPath } from "@/lib/topup-navigation";
 
 const FORM_PREVIEW_RESUME_KEY = "formauto.formPreviewResume";
 const FORM_PREVIEW_RESUME_EVENT_KEY = "formauto.formPreviewResumeEvent";
@@ -21,29 +21,17 @@ export default function PayosReturnPage() {
 
 function PayosReturnContent() {
   const searchParams = useSearchParams();
-  const status = searchParams.get("status") ?? "PENDING";
   const orderCode = searchParams.get("orderCode") ?? "";
-  const cancelled = searchParams.get("cancel") === "true";
 
-  const title = cancelled
-    ? "Thanh toán đã hủy"
-    : status.toUpperCase() === "PAID"
-      ? "PayOS đã ghi nhận thanh toán"
-      : "Đang chờ xác minh thanh toán";
-
-  return <PaymentResultShell title={title} orderCode={orderCode} status={status} cancelled={cancelled} />;
+  return <PaymentResultShell title="Đang xác minh thanh toán" orderCode={/^\d{1,19}$/.test(orderCode) ? orderCode : ""} />;
 }
 
 function PaymentResultShell({
   title,
-  orderCode = "",
-  status = "PENDING",
-  cancelled = false
+  orderCode = ""
 }: {
   title: string;
   orderCode?: string;
-  status?: string;
-  cancelled?: boolean;
 }) {
   const router = useRouter();
   const [hasFormPreviewResume, setHasFormPreviewResume] = useState(false);
@@ -78,22 +66,18 @@ function PaymentResultShell({
             <Alert>
               Số dư sẽ cập nhật sau khi hệ thống xác minh thanh toán. Bạn có thể xem kết quả trong lịch sử nạp.
             </Alert>
-            <div className="grid gap-3 text-sm">
-              <KeyValueRow label="Mã giao dịch PayOS" value={orderCode || "Chưa có"} />
-              <KeyValueRow label="Trạng thái từ PayOS" value={displayStatus(status)} />
-              <KeyValueRow label="Kết quả hủy" value={cancelled ? "Đã hủy" : "Không"} />
-            </div>
+            {orderCode && <KeyValueRow label="Mã tham chiếu từ liên kết" value={orderCode} />}
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               {hasFormPreviewResume && (
                 <Button type="button" onClick={returnToFormPreviewProgress}>
                   Quay lại tạo bản xem trước
                 </Button>
               )}
-              <Link className={buttonStyles()} href="/dashboard">
-                Về tổng quan
-              </Link>
-              <Link className={buttonStyles({ variant: "secondary" })} href="/dashboard/top-up">
+              <Link className={buttonStyles()} href={topupHistoryPath}>
                 Xem lịch sử nạp
+              </Link>
+              <Link className={buttonStyles({ variant: "secondary" })} href="/dashboard">
+                Về tổng quan
               </Link>
             </div>
           </CardContent>

@@ -5,7 +5,7 @@ const packages = Array.from({ length: 5 }, (_, index) => ({
   id: `package-${index + 1}`, name: `Gói credit ${index + 1}`, credits: (index + 1) * 100,
   price: (index + 1) * 50000, isActive: true
 }));
-const summary = { currentCreditBalance: 99999645, totalCreditsDeposited: 100000000, totalCreditsUsed: 355, pendingTopupOrders: 0, recentUsageLogs: [], recentTopupOrders: [] };
+const summary = { currentCreditBalance: 99999645, availableCreditBalance: 99999645, reservedCreditBalance: 0, totalCreditsDeposited: 100000000, totalCreditsUsed: 355, pendingTopupOrders: 0, recentUsageLogs: [], recentTopupOrders: [] };
 
 async function setup(page: Page) {
   await page.addInitScript(() => localStorage.setItem("formauto.auth.session", JSON.stringify({
@@ -30,17 +30,17 @@ test("390x844 five-package topup keeps selected package, amount and payment acti
   await page.goto("/dashboard/top-up");
   const payment = page.getByRole("heading", { name: "Thanh toán PayOS", exact: true }).locator("../..");
   await expect(payment).toContainText("50.000");
-  for (const control of [payment.getByText("Gói credit 1", { exact: true }).first(), payment.getByText(/50\.000/), payment.getByRole("button", { name: "Tạo liên kết thanh toán", exact: true })]) {
+  for (const control of [payment.getByText("Gói credit 1", { exact: true }).first(), payment.getByText(/50\.000/), payment.getByRole("button", { name: "Thanh toán qua PayOS", exact: true })]) {
     const box = (await control.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(844);
   }
-  await expect(page.locator("button[aria-pressed]")).toHaveCount(5);
-  await payment.getByRole("button", { name: "Chọn gói thanh toán", exact: true }).click();
-  await payment.getByRole("option", { name: "Gói credit 5", exact: true }).click();
+  await page.getByRole("button", { name: "Chọn gói credit", exact: true }).click();
+  await expect(page.getByRole("option")).toHaveCount(5);
+  await page.getByRole("option", { name: /Gói credit 5/ }).click();
   await expect(payment).toContainText("250.000");
   await expect(payment).toContainText("500 credit");
-  await payment.getByRole("button", { name: "Tạo liên kết thanh toán", exact: true }).click();
+  await payment.getByRole("button", { name: "Thanh toán qua PayOS", exact: true }).click();
   await expect.poll(() => writes).toEqual([{ method: "POST", body: { packageId: "package-5" } }]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

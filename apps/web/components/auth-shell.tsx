@@ -19,13 +19,14 @@ export function AuthShell({ mode, children }: { mode: "login" | "register" | "ca
             {isRegister ? "Bắt đầu với form của bạn." : mode === "callback" ? "Sẵn sàng tiếp tục công việc." : "Quay lại phần việc đang làm."}
           </h1>
           <p className="mt-3 max-w-[52ch] text-sm leading-6 text-inverse-muted min-[921px]:mt-5 min-[921px]:text-base min-[921px]:leading-7">
-            {isRegister ? "Tạo tài khoản để nhận 5 credit, chuẩn bị phản hồi và xem lại trước khi xác nhận gửi." : "Đăng nhập để tiếp tục thiết lập câu trả lời, kiểm tra credit và theo dõi những lần tạo gần đây."}
+            {isRegister ? "Tài khoản mới được tặng 5 credit, đủ để gửi thành công tối đa 5 phản hồi theo quy tắc." : "Đăng nhập để tiếp tục thiết lập câu trả lời, kiểm tra credit và theo dõi những lần tạo gần đây."}
           </p>
+          {isRegister && <p className="mt-3 max-w-[52ch] text-sm leading-6 text-inverse-muted">Theo quy tắc, tạo và gửi ngay. Với AI, xem trước rồi xác nhận gửi.</p>}
           <div className="mt-7 hidden max-w-[470px] border-t border-inverse-foreground/15 min-[921px]:block" aria-label="Điểm mạnh của tài khoản">
             {[
-              { icon: Coins, label: "Credit khởi đầu", value: "5 credit" },
+              { icon: Coins, label: "Credit khởi đầu", value: "5 credit miễn phí" },
               { icon: FileCheck2, label: "Mỗi lần chuẩn bị", value: "1–100 phản hồi" },
-              { icon: ShieldCheck, label: "Quyền quyết định", value: "Xác nhận rồi mới gửi" }
+              { icon: ShieldCheck, label: "Với AI", value: "Xem trước và xác nhận" }
             ].map(({ icon: Icon, label, value }) => (
               <div key={label} className="grid min-h-[58px] grid-cols-[28px_1fr_auto] items-center gap-3 border-b border-inverse-foreground/15 text-[13px]">
                 <Icon aria-hidden="true" className="text-accent-soft" size={22} /><span className="text-inverse-muted">{label}</span><strong>{value}</strong>

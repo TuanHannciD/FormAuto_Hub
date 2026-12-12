@@ -24,12 +24,21 @@ for (const width of [1440, 320]) test(`topup selection, history pagination and s
       : { currentCreditBalance: 30, totalCreditsDeposited: 30, totalCreditsUsed: 0, pendingTopupOrders: 1, recentTopupOrders: [], recentUsageLogs: [] } });
   });
   await page.goto("/dashboard/top-up");
-  const small = page.getByRole("button", { name: /Gói cơ bản/ }).and(page.locator("[aria-pressed]"));
-  await expect(small).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: /Gói ngừng bán/ })).toHaveCount(0);
-  await page.getByRole("button", { name: /Gói mở rộng/ }).and(page.locator("[aria-pressed]")).click();
-  await expect(small).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Tạo liên kết thanh toán", exact: true }).click();
+  if (width === 320) {
+    const selector = page.getByRole("button", { name: "Chọn gói credit", exact: true });
+    await expect(selector).toContainText("Gói cơ bản");
+    await selector.click();
+    await expect(page.getByRole("option", { name: /Gói ngừng bán/ })).toHaveCount(0);
+    await page.getByRole("option", { name: /Gói mở rộng/ }).click();
+    await expect(selector).toContainText("Gói mở rộng");
+  } else {
+    const small = page.getByRole("button", { name: /Gói cơ bản/ }).and(page.locator("[aria-pressed]"));
+    await expect(small).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /Gói ngừng bán/ })).toHaveCount(0);
+    await page.getByRole("button", { name: /Gói mở rộng/ }).and(page.locator("[aria-pressed]")).click();
+    await expect(small).toHaveAttribute("aria-pressed", "false");
+  }
+  await page.getByRole("button", { name: "Thanh toán qua PayOS", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1); expect(writes[0]).toEqual({ packageId: "large" });
   await page.getByText("Yêu cầu đối soát thủ công", { exact: true }).click();
   await expect(page.getByRole("button", { name: "Gửi yêu cầu đối soát", exact: true })).toBeDisabled();
@@ -54,7 +63,15 @@ for (const width of [1440, 320]) test(`topup selection, history pagination and s
   list = orders.slice(0, 2);
   await page.getByRole("button", { name: "Làm mới", exact: true }).click();
   await expect(page.getByText("Trang 1/1 · 2 kết quả", { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const overflow = await page.evaluate(() => ({
+    width: innerWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    offenders: [...document.body.querySelectorAll("*")]
+      .filter(element => element.getBoundingClientRect().right > innerWidth + 1)
+      .slice(0, 10)
+      .map(element => ({ tag: element.tagName, right: Math.round(element.getBoundingClientRect().right) }))
+  }));
+  expect(overflow.documentWidth, JSON.stringify(overflow.offenders)).toBeLessThanOrEqual(overflow.width);
   await page.evaluate(() => { document.querySelector("details")!.open = false; window.scrollTo(0, 0); });
   await page.screenshot({ path: `${process.env.TEMP}/formauto-topup-${width}.png`, fullPage: true });
   await page.goto("/dashboard/top-up/order-022");
@@ -73,6 +90,6 @@ test("topup error retries and empty packages/history disable payment", async ({ 
   fail = false; await page.getByRole("button", { name: "Thử lại", exact: true }).click();
   await expect(page.getByText("Hiện chưa có gói credit khả dụng.", { exact: true })).toBeVisible();
   await expect(page.getByText("Chưa có yêu cầu nạp", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Tạo liên kết thanh toán", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Sau", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Thanh toán qua PayOS", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Sau", exact: true })).toHaveCount(0);
 });

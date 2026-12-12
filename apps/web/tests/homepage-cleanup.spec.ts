@@ -21,7 +21,7 @@ test("homepage viewport evidence and navigation", async ({ page }) => {
     expect((await page.goto("/"))?.status()).toBe(200);
     await page.evaluate(() => document.fonts.ready);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    const cta = page.getByRole("link", { name: "Nhận 5 credit miễn phí", exact: true });
+    const cta = page.getByRole("link", { name: "Nhận 5 credit miễn phí", exact: true }).first();
     const box = (await cta.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
@@ -39,10 +39,10 @@ test("homepage viewport evidence and navigation", async ({ page }) => {
     await faq.locator("summary").focus();
     await page.keyboard.press("Enter");
     await expect(faq).toHaveAttribute("open", "");
-    for (const value of ["5 credit", "100 credit", "500 credit", "2.000₫", "10.000₫"]) {
+    for (const value of ["1 credit", "1 credit tạo · 1 credit gửi", "2 credit tạo · 1 credit gửi"]) {
       await expect(page.locator("#bang-gia").getByText(value, { exact: true }).first()).toBeVisible();
     }
-    if (width < 768) {
+    if (width < 1280) {
       await page.locator("header summary").focus();
       await page.keyboard.press("Enter");
       const link = page.getByRole("navigation", { name: "Điều hướng mobile" }).getByRole("link", { name: "Bảng giá", exact: true });

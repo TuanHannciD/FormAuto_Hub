@@ -35,7 +35,13 @@ export function MobileNavigation() {
   }
 
   return (
-    <details ref={menu} className="group relative ml-auto md:hidden">
+    <details ref={menu} className="group relative ml-auto xl:hidden"
+      onKeyDown={event => {
+        if (event.key !== "Escape" || !menu.current?.open) return;
+        event.preventDefault();
+        menu.current.open = false;
+        menu.current.querySelector("summary")?.focus();
+      }}>
       <summary
         className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg hover:bg-surface-subtle focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary [&::-webkit-details-marker]:hidden"
         aria-controls="mobile-navigation"
@@ -47,7 +53,7 @@ export function MobileNavigation() {
       </summary>
         <nav
           id="mobile-navigation"
-          className="absolute right-[-20px] top-[55px] flex max-h-[calc(100dvh-5rem)] w-screen flex-col gap-1 overflow-y-auto border-b border-border bg-surface px-5 py-4 text-sm font-semibold text-secondary-foreground shadow-raised [&>a]:flex [&>a]:min-h-11 [&>a]:items-center"
+          className="absolute right-[-20px] top-[55px] flex max-h-[calc(100dvh-5rem)] w-screen flex-col gap-1 overflow-y-auto border-b border-border bg-surface px-5 py-4 text-sm font-semibold text-secondary-foreground shadow-raised md:right-0 md:top-[52px] md:w-72 md:rounded-xl md:border [&>a]:flex [&>a]:min-h-11 [&>a]:items-center"
           aria-label="Điều hướng mobile"
         >
           {navigationItems.map(([href, label]) => (

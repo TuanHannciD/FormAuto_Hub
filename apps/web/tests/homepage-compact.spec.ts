@@ -34,7 +34,7 @@ for (const viewport of [
     expect(rendering.attachment).not.toContain("fixed");
     expect(rendering.overlays.every(content => content === "none" || content === "normal")).toBe(true);
     expect(rendering.sectionBlur).toBe(false);
-    const cta = page.getByRole("link", { name: "Nhận 5 credit miễn phí", exact: true });
+    const cta = page.getByRole("link", { name: "Nhận 5 credit miễn phí", exact: true }).first();
     await expect(cta).toHaveAttribute("href", "/register");
     const ctaBox = await cta.boundingBox();
     expect(ctaBox!.height).toBeGreaterThanOrEqual(44);
@@ -42,7 +42,7 @@ for (const viewport of [
     for (const id of ["dich-vu", "cach-hoat-dong", "bang-gia", "faq"]) {
       await expect(page.locator(`#${id}`)).toBeVisible();
     }
-    for (const value of ["5 credit", "100 credit", "500 credit", "2.000₫", "10.000₫"]) {
+    for (const value of ["1 credit", "1 credit tạo · 1 credit gửi", "2 credit tạo · 1 credit gửi"]) {
       await expect(page.getByText(value, { exact: true }).first()).toBeVisible();
     }
     const question = page.getByText("Mỗi lần có thể tạo bao nhiêu phản hồi?", { exact: true });

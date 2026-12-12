@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const evidence = resolve(__dirname, "../../../artifacts/reports/ui-refinement-2026-10-28/admin-c/fixtures");
+const evidence = process.env.FORMAUTO_ADMIN_UI_EVIDENCE ?? resolve(__dirname, "../../../artifacts/reports/ui-refinement-2026-10-28/admin-c/fixtures");
 const email = "nguoi-quan-tri-co-dia-chi-email-rat-dai-de-kiem-tra@example.invalid";
 const packageName = "Gói nghiên cứu dành cho nhóm có tên rất dài và nhiều thành viên";
 const model = "fixture-model-with-a-very-long-name-for-admin-layout-verification";
@@ -104,7 +104,7 @@ test("manual payment decisions preserve review details and write payloads in iso
   });
   for (const action of ["reject", "approve"]) {
     await page.goto("/admin/manual-credits");
-    await page.getByRole("button", { name: "Xem chi tiết", exact: true }).click();
+    await page.getByRole("button", { name: "Xem chi tiết yêu cầu", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Chi tiết yêu cầu nạp" });
     await expect(dialog).toHaveAttribute("data-popup-phase", "open");
     await expect(dialog.getByText(order.paymentNote, { exact: true })).toBeVisible();
@@ -158,17 +158,15 @@ for (const width of [320, 390, 768, 1024, 1366, 1920]) test(`admin long data sta
     await expect(page.locator("h1")).toBeVisible();
     if (route === "ai-provider-settings") await expect(page.getByLabel("Model mặc định", { exact: true })).toHaveValue(model);
     if (route === "payos-settings") await expect(page.getByLabel("Client ID", { exact: true })).toHaveValue("fixture-client");
-    if (route === "packages") await expect(width >= 768 ? page.getByRole("cell", { name: packageName, exact: true }) : page.getByText(packageName, { exact: true }).first()).toBeVisible();
+    if (route === "packages") await expect(page.getByText(packageName, { exact: true }).filter({ visible: true })).toBeVisible();
     if (route === "ai-usage") await expect(page.getByText("Tổng lượt AI", { exact: true })).toBeVisible();
     const measurement = await page.evaluate(() => ({ width: innerWidth, documentWidth: document.documentElement.scrollWidth, heading: getComputedStyle(document.querySelector("h1")!).fontSize, regions: [...document.querySelectorAll('[role="region"][aria-label="Bảng dữ liệu"]')].filter(el => el.getBoundingClientRect().height > 0).map(el => ({ width: el.clientWidth, scrollWidth: el.scrollWidth, tabIndex: (el as HTMLElement).tabIndex })) }));
     geometry.push({ route, ...measurement });
     expect(measurement.documentWidth, route).toBeLessThanOrEqual(width);
     for (const region of measurement.regions) expect(region.tabIndex).toBe(0);
     if (route === "payments" && width === 768) {
-      const table = page.getByRole("region", { name: "Bảng dữ liệu", exact: true });
-      await table.focus(); await page.keyboard.press("ArrowRight");
-      await expect.poll(() => table.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
-      await table.evaluate(el => { el.scrollLeft = 0; });
+      await expect(page.getByRole("region", { name: "Bảng dữ liệu", exact: true })).toHaveCount(0);
+      await expect(page.getByText(email, { exact: true }).filter({ visible: true }).first()).toBeVisible();
     }
     if (width === 390 || width === 1366) await page.screenshot({ path: resolve(evidence, `${route || "overview"}-${width}.png`) });
   }

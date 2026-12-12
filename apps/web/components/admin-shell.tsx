@@ -102,7 +102,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <ShellLayout subtitle="Quản trị hệ thống" navigation={navigation} mobileOpen={isMobileNavOpen} onMobileChange={setIsMobileNavOpen}
+  return <ShellLayout wide subtitle="Quản trị hệ thống" navigation={navigation} mobileOpen={isMobileNavOpen} onMobileChange={setIsMobileNavOpen}
     heading={<p className="min-w-0 truncate text-xs text-secondary-foreground"><span>Admin</span><span className="mx-2">/</span><strong className="text-foreground">{navItems.find(item => isActiveHref(item.href))?.label || "Quản trị hệ thống"}</strong></p>}
     actions={<>
       <AccountMenu session={session} onLogout={logout} />

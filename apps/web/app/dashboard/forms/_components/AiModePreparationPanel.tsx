@@ -132,7 +132,7 @@ export function AiModePreparationPanel({
         ))}
       </div>
 
-      <div role="region" aria-label="Tạo bản xem trước AI" className={`sticky bottom-3 z-[200] flex flex-col gap-4 rounded-xl border p-4 shadow-soft ring-1 sm:flex-row sm:items-end sm:justify-between ${
+      <div role="region" aria-label="Tạo bản xem trước AI" className={`workflow-action-bar flex flex-col gap-4 rounded-xl border p-4 shadow-soft ring-1 sm:flex-row sm:items-end sm:justify-between ${
         isCustom
           ? "border-primary-border/80 bg-primary-soft ring-primary-border"
           : "border-info-border bg-info-surface ring-info-border"

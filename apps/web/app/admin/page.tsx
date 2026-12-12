@@ -84,7 +84,7 @@ export default function AdminDashboardPage() {
                 getRowKey={(item) => item.id}
                 emptyTitle="Chưa có thanh toán"
                 emptyDetail="Các giao dịch PayOS sẽ hiển thị sau khi người dùng tạo liên kết thanh toán."
-                minWidthClassName="min-w-[760px]"
+                minTableWidth={760}
               />
             )}
           </CardContent>

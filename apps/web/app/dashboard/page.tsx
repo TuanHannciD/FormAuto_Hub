@@ -20,8 +20,8 @@ const recentTopupColumns: Array<BaseTableColumn<TopupOrder>> = [
 ];
 
 const metrics = [
-  { key: "currentCreditBalance", title: "Credit hiện có", icon: Coins },
-  { key: "totalCreditsDeposited", title: "Tổng credit đã nạp", icon: CreditCard },
+  { key: "availableCreditBalance", title: "Credit khả dụng", icon: Coins },
+  { key: "totalCreditsDeposited", title: "Tổng credit được cộng", icon: CreditCard },
   { key: "totalCreditsUsed", title: "Credit đã sử dụng", icon: History },
   { key: "pendingTopupOrders", title: "Yêu cầu đang chờ", icon: RefreshCw }
 ] as const;
@@ -65,12 +65,12 @@ export default function DashboardPage() {
         {metrics.map(({ key, title, icon: Icon }, index) => (
           <div key={key} className={`flex min-w-0 items-center gap-3 border-border px-4 py-3 ${index === 0 || index === 3 ? "col-span-2 sm:col-span-1" : ""} ${index < 3 ? "border-b" : ""} ${index % 2 === 0 ? "sm:border-r" : ""} ${index < 2 ? "sm:border-b" : "sm:border-b-0"} ${index < 3 ? "2xl:border-b-0 2xl:border-r" : ""}`}>
             <span className={`${index > 0 ? "hidden sm:grid" : "grid"} h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary`}><Icon aria-hidden="true" size={22} /></span>
-            <div className="min-w-0"><p className="text-xs font-medium text-secondary-foreground">{title}</p><p className={`mt-1 whitespace-nowrap ${index === 0 ? "text-2xl" : "text-xl sm:text-2xl"} font-bold leading-8 tabular-nums tracking-tight`}>{summary ? summary[key].toLocaleString("vi-VN") : "–"}</p></div>
+            <div className="min-w-0"><p className="text-xs font-medium text-secondary-foreground">{title}</p><p className={`mt-1 ${index === 0 ? "text-2xl" : "text-xl sm:text-2xl"} break-words font-bold leading-8 tabular-nums tracking-tight`}>{summary?.[key]?.toLocaleString("vi-VN") ?? "–"}</p>{key === "totalCreditsDeposited" && <p className="text-xs text-secondary-foreground">Gồm credit tặng, nạp và cộng thủ công.</p>}</div>
           </div>
         ))}
       </Card>
 
-      {summary && <p className="text-sm text-secondary-foreground">Credit đang giữ: {typeof summary.reservedCreditBalance === "number" ? summary.reservedCreditBalance.toLocaleString("vi-VN") : "—"} · Khả dụng: {typeof summary.availableCreditBalance === "number" ? summary.availableCreditBalance.toLocaleString("vi-VN") : "—"}. Khoản giữ chưa phải chi phí đã trừ.</p>}
+      {summary && <p className="text-sm text-secondary-foreground">Số dư ghi sổ: {summary.currentCreditBalance.toLocaleString("vi-VN")} · Đang giữ: {summary.reservedCreditBalance?.toLocaleString("vi-VN") ?? "—"} credit. Phí gửi theo quy tắc là 1 credit cho mỗi phản hồi gửi thành công.</p>}
 
       <div className="grid items-start gap-[22px] xl:grid-cols-2">
         <Card className="min-w-0 overflow-hidden">
@@ -98,7 +98,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="px-4 py-3">
             {isLoading ? <LoadingPanel /> : errorMessage ? <UnavailablePanel /> : summary?.recentTopupOrders.length ? (
-              <BaseTable items={summary.recentTopupOrders} columns={recentTopupColumns} getRowKey={(order) => order.id} emptyTitle="Chưa có yêu cầu nạp gần đây" emptyDetail="Nạp thêm credit khi cần tiếp tục sử dụng." minWidthClassName="min-w-[500px]" />
+              <BaseTable items={summary.recentTopupOrders} columns={recentTopupColumns} getRowKey={(order) => order.id} emptyTitle="Chưa có yêu cầu nạp gần đây" emptyDetail="Nạp thêm credit khi cần tiếp tục sử dụng." minTableWidth={500} />
             ) : <div className="py-3"><CreditCard aria-hidden="true" className="mx-auto mb-4 text-secondary-foreground" size={30} /><EmptyState title="Chưa có yêu cầu nạp gần đây" detail="Nạp thêm credit khi cần tiếp tục sử dụng." /></div>}
           </CardContent>
         </Card>

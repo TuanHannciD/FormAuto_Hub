@@ -60,7 +60,7 @@ test("public route screenshot and geometry evidence", async ({ page }) => {
 test("homepage primary CTA fits the laptop viewport", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/");
-  await fullyVisible(page.getByRole("link", { name: "Nhận 5 credit miễn phí", exact: true }), page);
+  await fullyVisible(page.getByRole("link", { name: "Nhận 5 credit miễn phí", exact: true }).first(), page);
 });
 
 for (const route of ["/login", "/register"]) {
@@ -76,7 +76,7 @@ for (const route of ["/login", "/register"]) {
 test("registration primary action fits a normal mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/register");
-  await fullyVisible(page.getByRole("button", { name: "Tạo tài khoản và nhận 5 credit", exact: true }), page);
+  await fullyVisible(page.getByRole("button", { name: "Tạo tài khoản", exact: true }), page);
 });
 
 test("public routes avoid horizontal document overflow across supported widths", async ({ page }) => {
@@ -102,9 +102,9 @@ test("registration retains entered values and reaches its error action in a shor
   await page.getByLabel("Họ tên", { exact: true }).fill("Kiểm thử giao diện");
   await page.getByLabel("Email", { exact: true }).fill("public-ui@example.invalid");
   await page.getByLabel(/^Mật khẩu/).fill("fixture-password");
-  const action = page.getByRole("button", { name: "Tạo tài khoản và nhận 5 credit", exact: true });
+  const action = page.getByRole("button", { name: "Tạo tài khoản", exact: true });
   await action.click();
-  await expect(page.locator('form [role="alert"]')).toHaveText("Bad Request");
+  await expect(page.locator('form [role="alert"]')).toHaveText("Thông tin đăng ký không hợp lệ.");
   expect(payload).toEqual({ fullName: "Kiểm thử giao diện", email: "public-ui@example.invalid", password: "fixture-password" });
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue("public-ui@example.invalid");
   await action.scrollIntoViewIfNeeded();
@@ -136,7 +136,7 @@ test("login password toggle remains keyboard reachable and errors keep the reque
   await expect(page.getByRole("button", { name: "Đang đăng nhập...", exact: true })).toBeDisabled();
   await page.screenshot({ path: path.join(evidenceDir, "login-loading-fixture-390x400.png") });
   releaseResponse();
-  await expect(page.locator('form [role="alert"]')).toHaveText("Unauthorized");
+  await expect(page.locator('form [role="alert"]')).toHaveText("Email hoặc mật khẩu không đúng.");
   expect(payload).toEqual({ email: "public-ui@example.invalid", password: "fixture-password" });
   const action = page.getByRole("button", { name: "Đăng nhập", exact: true });
   await action.scrollIntoViewIfNeeded();
@@ -154,12 +154,12 @@ test("callback fallback and PayOS result copy keep honest boundaries", async ({ 
   await page.goto("/auth/callback?status=provider-unavailable");
   await expect(page.getByRole("alert").filter({ hasText: "Nhà cung cấp đăng nhập hiện không khả dụng." })).toBeVisible();
   await page.screenshot({ path: path.join(evidenceDir, "callback-provider-unavailable-390x844.png") });
-  await page.goto("/payment/payos/return?status=PAID&orderCode=fixture-result");
-  await expect(page.getByText("PayOS đã ghi nhận thanh toán", { exact: true })).toBeVisible();
-  await expect(page.getByText("Credit không được cộng từ trang này.", { exact: false })).toBeVisible();
+  await page.goto("/payment/payos/return?status=PAID&orderCode=123456");
+  await expect(page.getByText("Đang xác minh thanh toán", { exact: true })).toBeVisible();
+  await expect(page.getByText("Số dư sẽ cập nhật sau khi hệ thống xác minh thanh toán.", { exact: false })).toBeVisible();
   await page.screenshot({ path: path.join(evidenceDir, "payment-paid-query-fixture-390x844.png") });
   await page.goto("/payment/payos/cancel?cancel=true&status=CANCELLED");
-  await expect(page.getByText("Thanh toán đã hủy", { exact: true })).toBeVisible();
+  await expect(page.getByText("Đang xác minh thanh toán", { exact: true })).toBeVisible();
   expect(mutations).toEqual([]);
   await page.screenshot({ path: path.join(evidenceDir, "payment-cancel-query-fixture-390x844.png") });
 });

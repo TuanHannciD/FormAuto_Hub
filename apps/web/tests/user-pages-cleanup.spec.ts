@@ -61,7 +61,7 @@ test("dashboard keeps credit summary without standalone history destinations", a
   const navigation = page.getByRole("navigation", { name: "Điều hướng bảng điều khiển" });
   await expect(navigation.getByRole("link", { name: "Lịch sử sử dụng", exact: true })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "Giao dịch credit", exact: true })).toHaveCount(0);
-  await expect(page.getByText("Credit hiện có", { exact: true })).toBeVisible();
+  await expect(page.getByText("Credit khả dụng", { exact: true })).toBeVisible();
 });
 
 test("user AI labels support current and legacy modes without inventing unknown labels", async ({ page }) => {
@@ -104,7 +104,7 @@ test("mobile topup copy action is touch-sized and routed detail has settled cont
   const box = (await copy.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeGreaterThanOrEqual(44);
-  await expect(page.getByRole("button", { name: "Chọn gói thanh toán", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Chọn gói credit", exact: true })).toBeVisible();
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/dashboard/top-up/fixture-order");

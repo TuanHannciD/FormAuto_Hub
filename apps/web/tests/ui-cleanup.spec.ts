@@ -55,13 +55,13 @@ test("authenticated surface geometry and forms state evidence", async ({ page })
     await page.getByRole("button", { name: "Đóng tài khoản", exact: true }).click();
     for (questionCount of [1, 10, 30]) {
       await page.goto("/dashboard/forms");
-      await page.getByLabel("Link Google Form").fill(data.analysis.formUrl);
-      await page.getByRole("button", { name: "Phân tích biểu mẫu", exact: true }).click();
+      await page.getByLabel("Đường dẫn Google Form").fill(data.analysis.formUrl);
+      await page.getByRole("button", { name: "Kiểm tra biểu mẫu", exact: true }).click();
       await expect(page.getByRole("button", { name: "Tạo và gửi ngay", exact: true })).toBeVisible();
       await capture(`forms-rules-${questionCount}-${width}`);
-      await page.getByRole("button", { name: /AI mặc định.*x2/ }).click();
+      await page.getByRole("button", { name: /AI mặc định/ }).click();
       await capture(`forms-ai-default-${questionCount}-${width}`);
-      await page.getByRole("button", { name: /AI tùy chỉnh.*x3/ }).click();
+      await page.getByRole("button", { name: /AI tùy chỉnh/ }).click();
       await capture(`forms-ai-custom-${questionCount}-${width}`);
     }
   }

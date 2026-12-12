@@ -129,13 +129,13 @@ export function SeoKeywordPage({ config }: SeoKeywordPageProps) {
                 href="/register"
                 className="motion-button inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-6 py-2.5 text-center text-sm font-medium text-inverse-foreground shadow-sm hover:bg-primary"
               >
-                Bắt đầu
+                Tạo tài khoản
               </Link>
               <Link
-                href="/google-forms/sample-data"
+                href={config.slug === "google-forms/sample-data" ? "#du-lieu-mau" : "/google-forms/sample-data#du-lieu-mau"}
                 className="motion-button inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-6 py-2.5 text-center text-sm font-medium text-secondary-foreground shadow-sm hover:bg-surface-subtle"
               >
-                Xem dữ liệu mẫu
+                Xem bảng dữ liệu mẫu
               </Link>
             </div>
           </ScrollReveal>
@@ -179,6 +179,17 @@ export function SeoKeywordPage({ config }: SeoKeywordPageProps) {
           </ScrollReveal>
         </div>
       </section>
+
+      {config.slug === "google-forms/sample-data" && (
+        <section id="du-lieu-mau" tabIndex={-1} className="mx-auto max-w-[1120px] scroll-mt-24 px-4 py-8 md:px-8">
+          <h2 className="text-2xl font-bold">Bảng dữ liệu mẫu</h2>
+          <p className="mt-2 text-secondary-foreground">Ví dụ phản hồi để kiểm thử biểu mẫu khảo sát trải nghiệm.</p>
+          <dl className="mt-4 divide-y divide-border rounded-xl border border-border bg-surface px-4 text-sm">
+            <div className="flex flex-wrap justify-between gap-2 py-3"><dt>Mức độ hài lòng</dt><dd className="font-semibold">Rất hài lòng</dd></div>
+            <div className="flex flex-wrap justify-between gap-2 py-3"><dt>Góp ý</dt><dd className="font-semibold">Hướng dẫn rõ từng bước.</dd></div>
+          </dl>
+        </section>
+      )}
 
       <section className="mx-auto grid max-w-[1120px] grid-cols-1 gap-8 px-4 py-10 md:px-8 md:py-14 lg:grid-cols-[0.75fr_1.25fr]">
         <ScrollReveal>
@@ -355,7 +366,7 @@ function MarketingHeader() {
           href="/register"
           className="motion-button inline-flex min-h-11 items-center rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-inverse-foreground shadow-sm hover:bg-primary sm:px-4"
         >
-          Bắt đầu
+          Tạo tài khoản
         </Link>
       </nav>
     </header>

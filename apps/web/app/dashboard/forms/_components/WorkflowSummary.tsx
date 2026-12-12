@@ -3,19 +3,19 @@ import { ClipboardList, Coins } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import type { GenerationMode } from "../_types";
 
-export function WorkflowSummary({ title, questionCount, mode, requestedCount, previewCount, sendCount, generationCredits, multiplier, balance, reserved, posted, creditsUsed, directSuccessCount, directFailedCount, stale }: {
+export function WorkflowSummary({ title, questionCount, mode, requestedCount, previewCount, maximumSendCredits, generationCredits, multiplier, balance, reserved, posted, settledSendCredits, directSuccessCount, directFailedCount, stale }: {
   title?: string;
   questionCount: number;
   mode: GenerationMode;
   requestedCount: number;
   previewCount: number;
-  sendCount?: number;
+  maximumSendCredits: number;
   generationCredits?: number;
   multiplier: number;
   balance: number | null;
   reserved?: number | null;
   posted?: number | null;
-  creditsUsed?: number;
+  settledSendCredits?: number;
   directSuccessCount?: number;
   directFailedCount?: number;
   stale: boolean;
@@ -23,7 +23,7 @@ export function WorkflowSummary({ title, questionCount, mode, requestedCount, pr
   return (
     <aside aria-label="Tóm tắt lượt tạo" className="min-w-0 xl:sticky xl:top-24 xl:self-start">
       <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><ClipboardList size={18} className="text-primary" />Bạn sắp thực hiện</CardTitle><p className="mt-1 text-xs text-muted-foreground">Kiểm tra số lượng và phí trước khi bắt đầu.</p></CardHeader>
+        <CardHeader><CardTitle className="flex items-center gap-2"><ClipboardList size={18} className="text-primary" />Chi tiết chi phí</CardTitle></CardHeader>
         <CardContent className="space-y-4 text-sm">
           <div><p className="break-words font-semibold">{title || "Chưa chọn biểu mẫu"}</p><p className="mt-1 text-xs text-muted-foreground">{questionCount} câu hỏi được hỗ trợ</p></div>
           <dl className="space-y-2">
@@ -32,10 +32,9 @@ export function WorkflowSummary({ title, questionCount, mode, requestedCount, pr
               ["Số bản trả lời", requestedCount],
               [mode === "rules" ? "Đã nhận xử lý" : "Bản xem trước", previewCount],
               ...(mode === "rules" ? [["Gửi thành công", directSuccessCount ?? "—"], ["Gửi thất bại", directFailedCount ?? "—"]] : []),
-              ["Tốn mỗi bản", `${multiplier + 1} credit`],
-              [generationCredits === undefined ? "Tổng dự kiến" : "Tổng đã trả", `${(generationCredits ?? requestedCount * multiplier) + (sendCount ?? requestedCount)} credit`],
-              ["Phí gửi tối đa", `${sendCount ?? requestedCount} credit`],
-              ["Đã sử dụng", creditsUsed === undefined ? "—" : `${creditsUsed} credit`]
+              ...(mode === "rules" ? [] : [[generationCredits === undefined ? "Phí tạo dự kiến" : "Phí tạo đã trừ", `${generationCredits ?? requestedCount * multiplier} credit`]]),
+              ["Phí gửi tối đa", `${maximumSendCredits} credit`],
+              ["Phí gửi đã trừ", settledSendCredits === undefined ? "—" : `${settledSendCredits} credit`]
             ].map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-words text-right font-semibold tabular-nums">{value}</dd></div>)}
           </dl>
           <div className="border-t border-border pt-4">
