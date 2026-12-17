@@ -12,7 +12,13 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
-var builder = WebApplication.CreateBuilder(args);
+var verifyProtectedData = args.Contains("--verify-protected-data", StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(verifyProtectedData ? [] : args);
+
+if (verifyProtectedData)
+{
+    builder.Logging.ClearProviders();
+}
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string ''DefaultConnection'' is not configured.");
@@ -34,7 +40,8 @@ var allowedCorsOrigins = builder.Configuration
     ];
 
 builder.Services.AddControllers();
-builder.Services.AddFormAutoHubDataProtection(builder.Configuration);
+builder.Services.AddFormAutoHubDataProtection(builder.Configuration, readOnly: verifyProtectedData);
+builder.Services.AddScoped<ProtectedDataVerificationService>();
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.SectionName));
 builder.Services.AddCors(options =>
 {
@@ -141,6 +148,55 @@ builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+
+if (verifyProtectedData)
+{
+    try
+    {
+        var keysPath = app.Configuration["DataProtection:KeysPath"];
+        if (string.IsNullOrWhiteSpace(keysPath) || !Directory.Exists(keysPath) ||
+            !Directory.EnumerateFiles(keysPath, "key-*.xml").Any())
+        {
+            Console.Error.WriteLine("Protected data verification requires an existing, nonempty key ring.");
+            Environment.ExitCode = 2;
+            return;
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await using var scope = app.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<FormAutoHubDbContext>().Database;
+        var expectedDatabase = app.Configuration["FORMAUTO_EXPECTED_DATABASE"];
+        if (string.IsNullOrWhiteSpace(expectedDatabase) ||
+            !string.Equals(expectedDatabase, database.GetDbConnection().Database, StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine("Protected data verification requires the expected database name.");
+            Environment.ExitCode = 2;
+            return;
+        }
+
+        var pendingMigrations = await database.GetPendingMigrationsAsync(timeout.Token);
+        if (pendingMigrations.Any())
+        {
+            Console.Error.WriteLine("Protected data verification requires a database with the candidate release's migrations applied.");
+            Environment.ExitCode = 2;
+            return;
+        }
+
+        var result = await scope.ServiceProvider.GetRequiredService<ProtectedDataVerificationService>()
+            .VerifyAsync(timeout.Token);
+        Console.WriteLine($"PayOS: {result.Payos.Checked} checked, {result.Payos.Unreadable} unreadable");
+        Console.WriteLine($"AI: {result.Ai.Checked} checked, {result.Ai.Unreadable} unreadable");
+        Console.WriteLine($"Google OAuth: {result.Google.Checked} checked, {result.Google.Unreadable} unreadable");
+        Environment.ExitCode = result.Passed ? 0 : 1;
+    }
+    catch (Exception)
+    {
+        // This command is used in CI and must not echo database, account, or key details.
+        Console.Error.WriteLine("Protected data verification could not run.");
+        Environment.ExitCode = 2;
+    }
+    return;
+}
 
 using (var scope = app.Services.CreateScope())
 {

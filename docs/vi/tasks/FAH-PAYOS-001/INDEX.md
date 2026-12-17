@@ -1,0 +1,51 @@
+# FAH-PAYOS-001 — Khôi phục PayOS và kiểm tra giải mã
+
+## Phạm vi và hiện trạng
+
+Phương án được duyệt ngày 17/12/2026. Base `22d5aea677bcaad2d87d336ee16f225b40939256`. Code và kiểm thử nằm trong checkout riêng `fix/payos-key-recovery-20261217`. Giữ các chỉnh sửa đã có ở checkout main. Release này không thay endpoint sản phẩm, trạng thái thanh toán, cơ chế cộng credit hay schema.
+
+Production trả HTTP 530 / Cloudflare 1033 và SSH tới địa chỉ xác nhận gần nhất timeout hai lần. Các bước vận hành production đang bị chặn. Release trước là ứng viên rollback. Vẫn cần xác minh image và khả năng tương thích trên VPS thực tế. Cần review độc lập các thay đổi bảo mật và thanh toán trước khi chạy trên production.
+
+## 1. Khôi phục PayOS qua API Admin hiện có
+
+1. Khi VPS truy cập được, ghi nhận release thực tế, health, kết quả đọc PayOS, volume SQL/key, danh tính DB và thống kê thanh toán làm baseline. Đối chiếu dashboard PayOS. Xác nhận đúng tài khoản, Client ID, URL hoàn tất/hủy, trạng thái bật và hai khóa PayOS hợp lệ qua kênh bảo mật đã duyệt.
+2. Sao lưu SQL và key ring theo cùng đợt, đồng thời lưu bản sao có bảo vệ của đúng bản ghi cấu hình PayOS. Chốt dữ liệu và phiên bản bản ghi trước khi ghi để có thể hoàn nguyên hẹp. Kiểm tra restore trên bản sao tách biệt trước khi thay đổi production. Bảo toàn cấu hình runtime dưới dạng sao lưu bảo mật riêng.
+3. Dùng phiên Admin gọi thao tác cập nhật PayOS hiện có với cả hai trường thông tin xác thực. Giữ các thông số còn lại đã xác nhận. Không ghi payload, preview, token hoặc giá trị bí mật ra log. Handler lưu trước rồi mới dựng response, nên nếu HTTP báo lỗi cần đọc lại trạng thái đã lưu trước khi retry.
+4. Xác nhận đọc cấu hình thành công, chỉ trả bản xem trước đã che, và thao tác cấu hình giữ nguyên lịch sử thanh toán và credit. Đối chiếu đơn chờ với PayOS trước khi xử lý. Giao dịch và webhook thử phải được phép riêng và ghi đúng một bút toán cộng credit dù gửi lại webhook. Không xử lý đơn chờ chỉ dựa vào dữ liệu trong SQL.
+5. Nếu cần lùi, giữ key ring và dùng bản ghi đã bảo vệ làm phạm vi hoàn nguyên. Xác minh không đè thay đổi mới hơn. Trạng thái cũ có thể vẫn lỗi giải mã. Không restore đè cả database để rollback ứng dụng.
+
+## 2. Cấu hình sao lưu và kiểm tra deploy
+
+Lệnh kiểm tra của API `--verify-protected-data` thoát trước khi mở HTTP hoặc chạy migration. Lệnh xác minh đúng DB, không còn migration chờ, có bộ khóa sẵn và các giá trị PayOS, AI, Google OAuth lưu trong SQL đọc được. Lệnh không refresh token, gọi nhà cung cấp, gửi form hay tự tạo khóa. Chỉ xuất số lượng và loại lỗi đã lọc. Khi chạy thủ công đặt `FORMAUTO_EXPECTED_DATABASE`. Số lượng bằng 0 nghĩa là chưa có giá trị lưu ở nhóm đó.
+
+Script deploy so volume trong Compose chuẩn bị chạy với volume đang gắn vào API và SQL, chạy kiểm tra giải mã và migration bằng image ứng viên, tạo bộ backup SQL/key được kiểm checksum và mã hóa, tạo lại container qua Compose rồi kiểm giải mã lần nữa trước khi ghi release được nghiệm thu. Nếu kiểm tra sau deploy lỗi, container mới có thể đang chạy trong khi `.deploy/current-release` vẫn ghi release đã nghiệm thu gần nhất. Kiểm tra nhãn image thực tế. Chỉ rollback image sau khi xác nhận image cũ đọc được schema và các khóa hiện dùng. Giữ nguyên cả hai volume.
+
+Hạ tầng cần Docker Compose, Python 3, công cụ GNU và GnuPG. Người vận hành tạo `/etc/formauto/backup.env` với quyền phù hợp và các dòng `TÊN=giá_trị` theo đúng tên biến sau:
+
+- `APP_DB` là tên DB production đã đối chiếu độc lập.
+- `BACKUP_ROOT` là thư mục staging có sẵn, thuộc tài khoản deploy và mode 0700.
+- `BACKUP_DESTINATION` là đường dẫn mount kho lưu trữ đã chọn ngoài VPS. Kiểm tra nguồn mount, quyền, dung lượng, thời hạn lưu và cảnh báo. Bind mount ngay trên VPS không bảo vệ được trước sự cố mất VPS.
+- `BACKUP_RECIPIENT` là fingerprint đầy đủ của khóa công khai mã hóa backup đã duyệt, được nhập vào GnuPG keyring của tài khoản deploy. Khóa riêng để mở backup lưu nơi khác.
+
+Script dùng SQL `COPY_ONLY, CHECKSUM` và `RESTORE VERIFYONLY`, kiểm SHA-256 bộ khóa trước/sau bản SQL, rồi mã hóa gói trước khi xuất ra nơi lưu. Script kiểm tra mount đích và báo lỗi nếu gói chưa hoàn tất. Khi lỗi có thể còn bản staging với quyền hạn chế. Giữ bản backup tốt trước đó và đọc log staging qua kênh bảo mật. Gói hiện bao gồm SQL và key XML. Cần sao lưu cấu hình runtime, khóa riêng chứng chỉ và file bằng chứng Google riêng theo cùng hồ sơ phục hồi.
+
+Để chạy định kỳ, cấu hình systemd service do người vận hành quản lý. Dùng file cấu hình trên làm environment file, chạy bản script đã review cố định phiên bản, và đặt riêng `DEPLOY_PATH`. Chốt nhịp timer theo mức mất dữ liệu chấp nhận được và gửi lỗi tới kênh có người theo dõi. Script deploy đã gọi backup trước khi tạo lại container. Lịch, mount ngoài VPS và nơi nhận cảnh báo phụ thuộc hạ tầng, chưa được cài hay kiểm chứng bởi nhánh này.
+
+Trước lần deploy đầu tiên, diễn tập mở gói mã hóa, kiểm `SHA256SUMS`, restore trên môi trường tách biệt rồi chạy kiểm giải mã với kết nối nhà cung cấp bên ngoài bị chặn. Thử cố ý thiếu hoặc sai khóa để xác nhận quy trình dừng. SQL VERIFYONLY chưa chứng minh ứng dụng đọc được dữ liệu sau restore.
+
+## 3. Bật chứng chỉ sau khi diễn tập thành công
+
+Giữ bộ khóa lịch sử và content root hiện tại của API. File override Compose tùy chọn `/etc/formauto/docker-compose.key-protection.yml` mount chỉ đọc thư mục chứng chỉ do người vận hành cấp vào API. Volume Data Protection hiện tại giữ nguyên. Đặt `DataProtection__CertificatePath` và `DataProtection__CertificatePasswordFile` theo đường dẫn trong container. Khi đổi chứng chỉ, giữ chứng chỉ cũ kèm khóa riêng qua `DataProtection__PreviousCertificates__0__Path` và `DataProtection__PreviousCertificates__0__PasswordFile`, tăng chỉ số nếu có nhiều bộ. Lưu khóa riêng và file mật khẩu riêng với quyền phù hợp, đồng thời có bản phục hồi bảo mật. Lệnh kiểm tra deploy và API cần dùng cùng cấu hình.
+
+Khóa có sẵn vẫn đọc theo định dạng cũ. Chứng chỉ đang bật chỉ bảo vệ khóa sinh mới. Kiểm thử cả hai định dạng trước triển khai và khi đổi chứng chỉ. Sau khi đã ghi dữ liệu bằng khóa mới được chứng chỉ bảo vệ, lùi về image từ trước tính năng này có thể làm dữ liệu đó không đọc được. Giữ một release tương thích và chứng chỉ cũ để rollback. Giữ lại khóa và chứng chỉ còn được dữ liệu hoặc backup tham chiếu.
+
+Xác minh production có file bằng chứng gửi Google Forms ngoài SQL hay không trước khi diễn tập chuyển VPS. Bảo toàn file và tham chiếu trong DB trước khi gắn volume riêng. Nhánh này chưa xác nhận có file đã mất và chưa di chuyển các file đó.
+
+
+## Kiểm chứng local ngày 17/12/2026
+
+- HTTP thật trên loopback qua controller Admin, với EF InMemory và dữ liệu PayOS giả, tái hiện HTTP 500 khi sai bộ khóa, xác minh cập nhật thành công và HTTP 200 chỉ trả preview đã che, rồi hoàn nguyên bản ghi cấu hình cũ mà giữ nguyên đơn và credit thử.
+- Ca chứng chỉ xác minh đọc khóa cũ, bảo vệ khóa mới và đổi chứng chỉ trong khi giữ chứng chỉ trước.
+- Mô phỏng deploy qua các ca sai volume, kiểm tra trước lỗi, backup lỗi, kiểm tra sau lỗi và ca thành công. Mô phỏng backup qua các ca mất mount, SQL lỗi, bộ khóa thay đổi và ca mở gói thành công kèm xác minh checksum.
+- CLI chỉ đọc trên SQL local chặn DB còn migration chờ, tên DB không đúng và thư mục khóa thiếu. Lệnh không tạo thư mục khóa. Chính sách chạy lệnh đã chặn chuỗi dựng/dọn SQL tạm. Ca HTTP dùng InMemory, nên diễn tập restore SQL vẫn chưa được thực hiện.
+- Ghi PayOS production, diễn tập restore, cấu hình kho ngoài VPS, lịch backup/cảnh báo, cài chứng chỉ và thử thanh toán thật vẫn bị chặn hoặc chưa chạy.

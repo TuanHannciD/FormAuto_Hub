@@ -1,0 +1,51 @@
+# FAH-PAYOS-001 — PayOS recovery and decryption checks
+
+## Scope and ownership
+
+Approved 2026-12-17. Base `22d5aea677bcaad2d87d336ee16f225b40939256`. Implementation and tests run in the separate `fix/payos-key-recovery-20261217` checkout. Existing changes in the main checkout remain outside this task. No product endpoint, payment transition, credit logic, or schema change is part of this release.
+
+The production endpoint responded HTTP 530 / Cloudflare 1033 and SSH to the last confirmed endpoint timed out twice. Operations against production are blocked pending access. The earlier release identifies an intended rollback target. Image availability and actual compatibility on the live host still need verification. Independent security/payment review is required before production rollout.
+
+## 1. Recover PayOS using the existing admin API
+
+1. After regaining access, record the running release, health, PayOS read result, SQL/key volume identity, DB identity, and an aggregate payment baseline. Reconcile against the PayOS merchant dashboard. Confirm stable PayOS account, Client ID, return/cancel URLs, enabled state, and valid API/checksum keys through an approved private channel.
+2. Capture a paired native SQL backup and the current key ring, plus a protected exact copy of the existing PayOS settings row for a scoped rollback. Scope recovery to that one row and record its baseline version before any write. Validate restoration into an isolated clone before changing production. Preserve protected runtime configuration separately.
+3. With an Admin session use the existing PayOS update operation and provide both PayOS credential fields. Retain the verified settings for the other fields. Avoid logging the payload, response previews, tokens or credentials. The handler commits before constructing the response, so an HTTP failure requires re-reading the actual state before retrying.
+4. Verify the read operation succeeds, that secrets are presented only as masked previews, and that payment histories and credits are unchanged by the settings operation. Reconcile pending orders with PayOS before any action. An approved test payment/webhook is a separate test and must produce exactly one credit ledger entry across repeat deliveries. Do not change pending orders solely from the local database state.
+5. If the attempt must be reversed, preserve the current ring and use the protected captured settings row as the rollback boundary. Verify no newer settings write would be overwritten. The old state may still be unreadable. Do not restore the entire production DB as an application rollback.
+
+## 2. Provision backup and deploy checks
+
+The candidate API command `--verify-protected-data` exits before serving HTTP or running migrations. It checks the configured database identity and pending migrations, requires an existing nonempty key ring, and checks stored PayOS, AI and Google OAuth ciphertext. It does not refresh tokens, call a provider, submit anything, or generate keys. Outputs are aggregate counts and safe failure categories. For manual checks supply `FORMAUTO_EXPECTED_DATABASE`. A zero count means no stored value in that group, not an external-provider smoke result.
+
+The deploy script compares candidate named volumes against running SQL and API mounts, checks decryption and migrations in the candidate image, creates a verified encrypted SQL/key bundle, replaces the API and web via Compose, then repeats decryption before recording the accepted release. A failed post-check can leave the new containers running while `.deploy/current-release` still identifies the last accepted release. Inspect image labels. Roll back the image only once the previous release's schema and active key compatibility are verified. Keep both volumes untouched.
+
+Host prerequisites: Docker Compose, Python 3, GNU utilities and GnuPG. Provision `/etc/formauto/backup.env` as a protected operator-owned text file with literal `NAME=value` lines:
+
+- `APP_DB` is the independently confirmed production database name.
+- `BACKUP_ROOT` is an existing directory owned by the deploy user with mode 0700.
+- `BACKUP_DESTINATION` is the approved off-server storage mounted at the specified path. Confirm the actual mount source, access permissions, capacity, retention and alerting independently. A local bind mount does not provide off-server durability.
+- `BACKUP_RECIPIENT` is the full fingerprint of the approved encryption public key in the deploy user's GnuPG keyring. Keep the private decryption key elsewhere.
+
+The backup script uses SQL `COPY_ONLY, CHECKSUM` and `RESTORE VERIFYONLY`, snapshots the data-protection keys with SHA-256 comparisons before and after the SQL backup, and encrypts the archive before publishing it. It checks the destination mount and exits with failure rather than counting an incomplete archive. Failure may leave protected staging files. Keep the previous good backup and inspect the staged failure privately. The archive covers SQL and key XML. Runtime config, certificate private keys and any Google submission evidence files need separately protected copies tied to the same recovery record.
+
+For periodic backups, provision an operator-owned systemd service with the same config as an environment file and an immutable reviewed copy of the backup script. Set `DEPLOY_PATH` separately. Choose timer cadence from the agreed recovery point objective, and send failures to a monitored alert destination. The deploy already invokes the backup script before replacing containers. The schedule, external mount and alert receiver are environment decisions, not installed or verified by this branch.
+
+Before first rollout, rehearse decrypting the archive, checking `SHA256SUMS`, restoring on an isolated target, and running the decryption command with external provider traffic blocked. Verify a missing or wrong key prevents acceptance. Native backup verification alone does not verify that the application can read data after restore.
+
+## 3. Enable certificate protection only after rehearsal
+
+Keep the existing key ring and application content root. The optional certificate Compose override at `/etc/formauto/docker-compose.key-protection.yml` must bind the operator-provisioned certificate directory read-only into the API, without moving the existing Data Protection volume. Configure `DataProtection__CertificatePath` and `DataProtection__CertificatePasswordFile` with container paths. For rotation keep prior certificate/private-key pairs readable via `DataProtection__PreviousCertificates__0__Path` and `DataProtection__PreviousCertificates__0__PasswordFile`, incrementing the index as needed. Store certificate private keys and password files securely and back them up separately. Deploy verifier and app must see the same configuration.
+
+Existing keys remain readable and retain their existing at-rest format. Only newly generated keys are protected with the active certificate. Test both formats before rollout and across a controlled key/certificate rotation. After certificate-protected keys are in use, rolling back to a pre-certificate image can make their ciphertext unreadable. Keep a certificate-capable release and the previous private certificate available for rollback. Never delete a key or private certificate that is still required by retained data or backup.
+
+Check whether production has Google Forms submission evidence outside SQL before the VPS migration exercise. Preserve existing files and their database references before introducing a separate persistent mount. This branch detects no existing file loss and does not migrate those files.
+
+
+## Local verification, 2026-12-17
+
+- Real HTTP on loopback with the actual admin controller, EF InMemory and synthetic PayOS values reproduced HTTP 500 with the wrong key ring, verified successful replacement and masked HTTP 200, and restored the previous settings row without changing the test payment or credit records.
+- Certificate test reads legacy keys, verifies certificate protection of a new key, and verifies rotation with the previous certificate retained.
+- Shell simulations cover wrong volume, failed candidate check, failed backup, failed post-check, and success. Backup simulations cover missing mount, SQL failure, key ring drift, and successful package decryption with digest verification.
+- A local, read-only CLI check refused the existing DB with pending migrations, the wrong expected database, and a missing key directory. The command did not create the missing directory. The attempted isolated SQL setup/cleanup sequence was rejected by command policy. The HTTP test uses InMemory, so SQL restore rehearsal remains open.
+- Production PayOS write, restore drill, off-server storage provisioning, periodic backup/alerts, certificate installation and live payment verification remain blocked or not run.
