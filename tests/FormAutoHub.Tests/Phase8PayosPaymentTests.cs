@@ -1,3 +1,4 @@
+using System.Data.Common;
 using FormAutoHub.Api.Auth;
 using FormAutoHub.Api.Contracts;
 using FormAutoHub.Api.Data;
@@ -5,6 +6,7 @@ using FormAutoHub.Api.Domain;
 using FormAutoHub.Api.Entities;
 using FormAutoHub.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Text.Json;
 
 namespace FormAutoHub.Tests;
@@ -82,6 +84,54 @@ public sealed class Phase8PayosPaymentTests
         Assert.Equal(CreditTransactionTypes.TopupApproved, transaction.Type);
         Assert.Equal(order.Id, transaction.ReferenceId);
     }
+
+    [Fact]
+    public async Task GetPaymentByIdAsync_ReturnsTheExpectedPaymentAndNullForMissingId()
+    {
+        var userId = Guid.NewGuid();
+        var packageId = Guid.NewGuid();
+        await using var context = CreateContext();
+        SeedUserAndPackage(context, userId, packageId);
+        await SeedPayosSettingsAsync(context, userId);
+        await CreatePaymentService(context, userId)
+            .CreatePayosTopupOrderAsync(new CreatePayosTopupOrderRequest(packageId), CancellationToken.None);
+
+        var payment = await context.PaymentRecords.SingleAsync();
+        var reports = new AdminPaymentReportService(context);
+        var detail = await reports.GetPaymentByIdAsync(payment.Id, CancellationToken.None);
+
+        Assert.NotNull(detail);
+        Assert.Equal(payment.Id, detail.Id);
+        Assert.Equal(payment.TopupOrderId, detail.TopupOrderId);
+        Assert.Equal(userId, detail.UserId);
+        Assert.Equal(100, detail.Credits);
+        Assert.Equal(TopupOrderStatuses.Pending, detail.TopupOrderStatus);
+        Assert.Null(await reports.GetPaymentByIdAsync(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetPaymentByIdAsync_CanTranslateDetailQueryOnSqlServer()
+    {
+        var options = new DbContextOptionsBuilder<FormAutoHubDbContext>()
+            .UseSqlServer("Server=localhost;Database=UnopenedPaymentQueryTest;Integrated Security=True")
+            .AddInterceptors(new StopBeforeDatabaseConnection())
+            .Options;
+        await using var context = new FormAutoHubDbContext(options);
+
+        // SQL Server must translate the query before it attempts to open a connection.
+        await Assert.ThrowsAsync<QueryTranslatedException>(() =>
+            new AdminPaymentReportService(context).GetPaymentByIdAsync(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    private sealed class StopBeforeDatabaseConnection : DbConnectionInterceptor
+    {
+        public override ValueTask<InterceptionResult> ConnectionOpeningAsync(
+            DbConnection connection, ConnectionEventData eventData, InterceptionResult result,
+            CancellationToken cancellationToken = default) =>
+            ValueTask.FromException<InterceptionResult>(new QueryTranslatedException());
+    }
+
+    private sealed class QueryTranslatedException : Exception;
 
     private static PaymentService CreatePaymentService(FormAutoHubDbContext context, Guid userId)
     {

@@ -44,7 +44,7 @@ public sealed class AdminPaymentReportService(FormAutoHubDbContext dbContext) : 
 
     public async Task<AdminPaymentResponse?> GetPaymentByIdAsync(Guid id, CancellationToken cancellationToken) =>
         await QueryPaymentsById(id)
-            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
 
     private IQueryable<AdminPaymentResponse> QueryPaymentsOrderedByNewest() =>
         from payment in dbContext.PaymentRecords.AsNoTracking()
