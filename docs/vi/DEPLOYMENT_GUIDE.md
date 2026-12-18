@@ -1,6 +1,6 @@
 # DEPLOYMENT_GUIDE — FormAuto Hub Production Deployment
 
-**Cập nhật lần cuối:** 2026-11-06 | **Phase:** Production CI/CD foundation
+**Cập nhật lần cuối:** 2026-12-17 | **Phase:** Production CI/CD foundation
 
 ## Mục lục
 
@@ -32,11 +32,11 @@
 
 ## Kết nối server hiện tại
 
-VPS FormAuto Hub được cấu hình tại `113.184.16.191` (người dùng xác nhận lại ngày 06/11/2026), với SSH user `deploy` và port `1122`. Chẩn đoán từ local đọc các biến Windows hiện có: `CASHBACK_VPS_HOST`, `CASHBACK_VPS_USER`, `CASHBACK_VPS_SSH_PORT` và `CASHBACK_VPS_SSH_KEY`; giữ nguyên các tên cũ này. Dùng `.agents/skills/formauto-server-debugger/SKILL.md` để đọc trạng thái production có giới hạn.
+IP hiện tại của VPS FormAuto Hub là `113.168.183.82`, do người dùng xác nhận ngày 17/12/2026. Đã kiểm chứng kết nối chỉ đọc qua SSH bằng user `deploy` trên cổng `1122`. Chẩn đoán từ local đọc các biến Windows hiện có: `CASHBACK_VPS_HOST`, `CASHBACK_VPS_USER`, `CASHBACK_VPS_SSH_PORT` và `CASHBACK_VPS_SSH_KEY`; giữ nguyên các tên cũ này. Dùng `.agents/skills/formauto-server-debugger/SKILL.md` để đọc trạng thái production có giới hạn.
 
 Endpoint được người dùng xác nhận mới nhất được ưu tiên hơn biến môi trường local đã cũ. Báo chênh lệch và dùng host trong biến của riêng phiên làm việc theo skill; không tự sửa cấu hình Windows lưu lâu dài. Ngày xác nhận này không phải ngày đổi IP.
 
-Ví dụ setup lần đầu bên dưới dùng địa chỉ minh họa `203.0.113.10`; thay bằng host và SSH port đã cấu hình khi chạy thật. GitHub Environment `production` cần có riêng `DEPLOY_HOST=113.184.16.191` và `DEPLOY_PORT=1122`. Sửa tài liệu hoặc biến Windows không tự cập nhật GitHub settings. Xác minh `DEPLOY_SSH_FINGERPRINT` cho endpoint mới trước khi deploy; không tắt xác minh host.
+Ví dụ setup lần đầu bên dưới dùng địa chỉ minh họa `203.0.113.10`; thay bằng host và SSH port đã cấu hình khi chạy thật. GitHub Environment `production` cần có riêng `DEPLOY_HOST=113.168.183.82` và `DEPLOY_PORT=1122`. Sửa tài liệu hoặc biến Windows không tự cập nhật GitHub settings. Xác minh `DEPLOY_SSH_FINGERPRINT` cho endpoint mới trước khi deploy; không tắt xác minh host.
 
 Chẩn đoán thông thường không đọc secrets. Khi người dùng yêu cầu rõ việc khôi phục cấu hình ứng dụng về local, dùng `.agents/skills/formauto-server-debugger/references/LOCAL_CONFIGURATION_RECOVERY.md`. Tách SQL/JWT/deploy credentials của production khỏi runtime local và không commit secrets đã khôi phục. Xem `ENVIRONMENT_SETUP.md` về vị trí cấu hình local và giới hạn xác minh.
 
@@ -64,6 +64,12 @@ formauto-api
 Các service app chỉ bind ra `127.0.0.1`. Public internet đi qua reverse proxy. SQL Server cũng chỉ bind localhost host port `1433`, không mở public.
 
 API lưu bền vững ASP.NET Core Data Protection key ring trong `formauto-data-protection-keys`. Database lưu các provider secret đã mã hóa, còn volume riêng này lưu các khóa cần thiết để giải mã chúng sau khi API container bị thay thế.
+
+### Xác minh thay đổi nơi lưu Data Protection (2026-11-08)
+
+Docker data root trên VPS đã chuyển sang `/home/docker`. API production vẫn dùng cùng logical named volume `formauto_hub_formauto-data-protection-keys`, mount vào `/var/lib/formautohub/data-protection-keys`; mountpoint hiện tại của Docker volume là `/home/docker/volumes/formauto_hub_formauto-data-protection-keys/_data`. Giữ nguyên tên logical volume và container path qua các release. Không hard-code host mountpoint vào Compose hoặc cấu hình ứng dụng; Docker tự suy ra mountpoint từ data root.
+
+Kiểm tra sau migration trên VPS production thấy 2 file `key-*.xml` trong key ring đã mount, đều thuộc `root:root` với mode `0600`. API health trả `Healthy`, và lượt đọc log API có giới hạn không thấy lỗi Data Protection key ring hoặc lỗi giải mã. Đây là bằng chứng mount nhìn thấy được và runtime đang khỏe; không đọc nội dung key và chưa chứng minh mọi encrypted record đã được sử dụng thử.
 
 Production deploy không build source trên VPS. GitHub Actions build API/Web image, push lên GHCR với tag full commit SHA, rồi SSH vào VPS để pull đúng image đó.
 

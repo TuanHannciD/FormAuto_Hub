@@ -1,6 +1,6 @@
 # DEPLOYMENT_GUIDE — FormAuto Hub Production Deployment
 
-**Last updated:** 2026-11-06 | **Phase:** Production CI/CD foundation
+**Last updated:** 2026-12-17 | **Phase:** Production CI/CD foundation
 
 ## Contents
 
@@ -32,11 +32,11 @@
 
 ## Current server connection
 
-The configured FormAuto Hub VPS host is `113.184.16.191` (reconfirmed by the user on 2026-11-06), with SSH user `deploy` and port `1122`. Local diagnostics resolve the existing Windows variables `CASHBACK_VPS_HOST`, `CASHBACK_VPS_USER`, `CASHBACK_VPS_SSH_PORT`, and `CASHBACK_VPS_SSH_KEY`; these legacy names are retained. Use `.agents/skills/formauto-server-debugger/SKILL.md` for bounded production reads.
+The current FormAuto Hub VPS address is `113.168.183.82`, confirmed by the user on 2026-12-17. Read-only access was verified using SSH user `deploy` on port `1122`. Local diagnostics resolve the existing Windows variables `CASHBACK_VPS_HOST`, `CASHBACK_VPS_USER`, `CASHBACK_VPS_SSH_PORT`, and `CASHBACK_VPS_SSH_KEY`; these legacy names are retained. Use `.agents/skills/formauto-server-debugger/SKILL.md` for bounded production reads.
 
 The latest explicit user-confirmed endpoint takes precedence over stale local environment values. Report any mismatch and use a session-only host override as shown in the skill; do not silently change persisted Windows settings. This confirmation date does not indicate when the IP changed.
 
-The first-time setup examples below use the documentation-only address `203.0.113.10`; substitute the configured host and SSH port for real commands. GitHub Environment `production` must separately have `DEPLOY_HOST=113.184.16.191` and `DEPLOY_PORT=1122`. Editing this document or a Windows variable does not update GitHub settings. Verify `DEPLOY_SSH_FINGERPRINT` for the new endpoint before deployment; do not disable host verification.
+The first-time setup examples below use the documentation-only address `203.0.113.10`; substitute the configured host and SSH port for real commands. GitHub Environment `production` must separately have `DEPLOY_HOST=113.168.183.82` and `DEPLOY_PORT=1122`. Editing this document or a Windows variable does not update GitHub settings. Verify `DEPLOY_SSH_FINGERPRINT` for the new endpoint before deployment; do not disable host verification.
 
 Ordinary diagnostics do not read secrets. Explicit application-configuration recovery to local uses `.agents/skills/formauto-server-debugger/references/LOCAL_CONFIGURATION_RECOVERY.md`. Keep production SQL/JWT/deploy credentials separate from local runtime, and never commit recovered secrets. See `ENVIRONMENT_SETUP.md` for local destinations and validation boundaries.
 
@@ -64,6 +64,12 @@ formauto-api
 Application services bind to `127.0.0.1` on the host. Public traffic goes through the reverse proxy. SQL Server also binds only to localhost host port `1433`; it is not public.
 
 The API persists its ASP.NET Core Data Protection key ring in `formauto-data-protection-keys`. The database stores encrypted provider secrets, while this separate volume stores the keys required to decrypt them after an API container replacement.
+
+### Data Protection storage migration verification (2026-11-08)
+
+The VPS Docker data root was moved to `/home/docker`. The production API still uses the same logical named volume, `formauto_hub_formauto-data-protection-keys`, mounted at `/var/lib/formautohub/data-protection-keys`; its current Docker volume mountpoint is `/home/docker/volumes/formauto_hub_formauto-data-protection-keys/_data`. Keep the logical volume name and container path stable across releases. Do not hard-code the host mountpoint in Compose or application configuration; it is derived from Docker's data root.
+
+Post-migration verification on the production VPS found two `key-*.xml` files in the mounted key ring, each owned by `root:root` with mode `0600`. The API health endpoint returned `Healthy`, and the bounded API log review found no Data Protection key-ring or decryption failure. This verifies mount visibility and runtime health; it does not expose key contents or prove every encrypted record has been exercised.
 
 Production does not build source on the VPS. GitHub Actions builds API/Web images, pushes them to GHCR with the full commit SHA tag, then SSHes into the VPS and pulls that exact release.
 

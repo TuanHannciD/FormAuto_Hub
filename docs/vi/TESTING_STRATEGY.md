@@ -49,6 +49,13 @@ Dùng integration tests cho:
 
 Runtime/browser/Done gate bắt buộc thuộc [QUALITY_GATES](agent/QUALITY_GATES.md). Các ca bên dưới bổ sung coverage nghiệp vụ, không định nghĩa gate song song.
 
+#### Tài khoản Admin kiểm thử trên production
+
+- Đăng nhập bằng `admin@formauto.local` tại [FormAuto Hub production](https://formautohub.servertun.pp.ua/login). Dùng tài khoản này cho các ca smoke đã được phép và cần quyền `Admin`.
+- Trên workspace Windows gốc, lấy mật khẩu riêng tư từ bản lưu cục bộ được Git bỏ qua `artifacts/reports/ui-refinement-2026-10-28/baseline-public/app/smoke-debug.mjs`. Mật khẩu ở dòng ngay sau email tài khoản. Script lưu trữ chạy với localhost. Nếu thiếu bản lưu, lấy mật khẩu từ người quản lý tài khoản.
+- Xác nhận `POST /api/auth/login` trả HTTP 200 với role `Admin` và `GET /api/admin/packages` trả HTTP 200. Giữ các bước kiểm dữ liệu ở chế độ chỉ đọc và đăng xuất phiên test khi xong.
+- Đã kiểm chứng ngày 13/12/2026 trên production release `22d5aea`. Đăng nhập và đọc danh sách gói Admin đều đạt. Refresh token của phiên test đã được thu hồi sau khi kiểm tra.
+
 ### Kiểm tra hồi quy hết hạn phiên
 
 Khi thay đổi xử lý authentication/session ở frontend:

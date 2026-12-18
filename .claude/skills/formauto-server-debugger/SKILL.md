@@ -21,12 +21,12 @@ Keep these existing Windows environment-variable names. They are legacy-named be
 
 | Variable | Current value |
 |---|---|
-| `CASHBACK_VPS_HOST` | `113.184.16.191` |
+| `CASHBACK_VPS_HOST` | `113.168.183.82` |
 | `CASHBACK_VPS_USER` | `deploy` |
 | `CASHBACK_VPS_SSH_KEY` | `C:\Users\Tuan\.ssh\cashback_skill` |
 | `CASHBACK_VPS_SSH_PORT` | `1122` |
 
-The user reconfirmed the current host on 2026-11-06; this is not the migration date. The latest explicit user-confirmed endpoint takes precedence over stale environment values or older documentation. Resolve the environment before connecting. If the resolved host differs or is missing, report the discrepancy and use the confirmed host only in a local PowerShell variable for this session; never connect to the stale address. If newer instructions conflict with this table, use the newer confirmed endpoint and report the discrepancy. Do not rename, rewrite, migrate, or persist these settings elsewhere unless the user explicitly asks. Never read or display SSH private-key contents.
+The user confirmed the current host on 2026-12-17. The confirmation date records when the endpoint was verified. The latest explicit user-confirmed endpoint takes precedence over stale environment values or older documentation. Resolve the environment before connecting. If the resolved host differs or is missing, report the discrepancy and use the confirmed host only in a local PowerShell variable for this session; never connect to the stale address. If newer instructions conflict with this table, use the newer confirmed endpoint and report the discrepancy. Do not rename, rewrite, migrate, or persist these settings elsewhere unless the user explicitly asks. Never read or display SSH private-key contents.
 
 Resolve each setting in this order:
 
@@ -48,7 +48,7 @@ function Get-FormAutoServerSetting([string]$name) {
 }
 
 # Use a newer explicit user-confirmed endpoint here if one is supplied.
-$formautoConfirmedHost = "113.184.16.191"
+$formautoConfirmedHost = "113.168.183.82"
 $formautoConfiguredHost = Get-FormAutoServerSetting "CASHBACK_VPS_HOST"
 if ($formautoConfiguredHost -ne $formautoConfirmedHost) {
     Write-Warning "CASHBACK_VPS_HOST is stale or missing; using the user-confirmed host for this session only."

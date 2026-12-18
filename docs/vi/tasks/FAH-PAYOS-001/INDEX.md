@@ -4,7 +4,7 @@
 
 Phương án được duyệt ngày 17/12/2026. Base `22d5aea677bcaad2d87d336ee16f225b40939256`. Code và kiểm thử nằm trong checkout riêng `fix/payos-key-recovery-20261217`. Giữ các chỉnh sửa đã có ở checkout main. Release này không thay endpoint sản phẩm, trạng thái thanh toán, cơ chế cộng credit hay schema.
 
-Production trả HTTP 530 / Cloudflare 1033 và SSH tới địa chỉ xác nhận gần nhất timeout hai lần. Các bước vận hành production đang bị chặn. Release trước là ứng viên rollback. Vẫn cần xác minh image và khả năng tương thích trên VPS thực tế. Cần review độc lập các thay đổi bảo mật và thanh toán trước khi chạy trên production.
+Khi phát triển local, production trả HTTP 530 / Cloudflare 1033 và SSH timeout hai lần. Sau đó đã truy cập lại qua địa chỉ VPS mới. Vẫn cần review độc lập các thay đổi bảo mật và thanh toán, cùng cấu hình hạ tầng, trước khi đưa các lớp bảo vệ deploy lên production.
 
 ## 1. Khôi phục PayOS qua API Admin hiện có
 
@@ -49,3 +49,18 @@ Xác minh production có file bằng chứng gửi Google Forms ngoài SQL hay k
 - Mô phỏng deploy qua các ca sai volume, kiểm tra trước lỗi, backup lỗi, kiểm tra sau lỗi và ca thành công. Mô phỏng backup qua các ca mất mount, SQL lỗi, bộ khóa thay đổi và ca mở gói thành công kèm xác minh checksum.
 - CLI chỉ đọc trên SQL local chặn DB còn migration chờ, tên DB không đúng và thư mục khóa thiếu. Lệnh không tạo thư mục khóa. Chính sách chạy lệnh đã chặn chuỗi dựng/dọn SQL tạm. Ca HTTP dùng InMemory, nên diễn tập restore SQL vẫn chưa được thực hiện.
 - Ghi PayOS production, diễn tập restore, cấu hình kho ngoài VPS, lịch backup/cảnh báo, cài chứng chỉ và thử thanh toán thật vẫn bị chặn hoặc chưa chạy.
+
+## Khôi phục production ngày 17/12/2026
+
+- Cập nhật host trong GitHub Environment production và xác minh fingerprint ECDSA đã ghim với endpoint mới. Fingerprint của workflow đã khớp. Đợt khôi phục chưa push code, kích hoạt workflow hay deploy release mới.
+- Tạo bộ sao lưu SQL và key ring theo cùng đợt trên VPS và kiểm bằng checksum. Restore thành công vào SQL Server local tách biệt và diễn tập hoàn nguyên đúng bản ghi PayOS. Đã dọn database và file backup tạm trên local.
+- Xác minh thông tin PayOS được cung cấp bằng phản hồi có chữ ký cho một đơn hiện có. Cập nhật riêng bản ghi cấu hình PayOS qua API Admin sẵn có. Phiên Admin độc lập đọc HTTP 200 sau lỗi HTTP 500 trước đó. SQL xác nhận cả hai giá trị mã hóa đã thay đổi và các thông số còn lại được giữ nguyên. Phản hồi lịch sử thanh toán giữ nguyên.
+- Đối soát chỉ đọc xác nhận một đơn PayOS đã thanh toán nhưng ứng dụng vẫn ghi chờ. Sáu đơn chờ còn lại chưa xác minh được. Lượt đối soát chưa đổi đơn, số dư hay webhook. Chưa thực hiện giao dịch thử mới.
+- VPS chưa có cấu hình kho backup ngoài máy chủ tại thời điểm kiểm tra. Release bảo vệ deploy vẫn cần cấp kho backup, diễn tập restore từ kho đó và review độc lập.
+
+## Xử lý một đơn PayOS trên production ngày 18/12/2026
+
+- Xác minh đúng một đơn PayOS chờ có giá trị 2.000₫ qua phản hồi có chữ ký của PayOS. Mã đơn và mã link khớp, số tiền được thanh toán đủ, và SQL chưa có bút toán credit tham chiếu đơn.
+- Diễn tập hai lần chạy đồng thời trên bản SQL Server tách biệt. Một lần cộng 100 credit, lần còn lại nhận diện đơn đã xử lý. Tác vụ production áp dụng giao dịch cho đúng một đơn dưới khóa tài khoản, dùng service credit hiện có. Việc đối soát không ghi metadata webhook giả.
+- Xác minh độc lập trạng thái Paid / Approved, đúng một bút toán TopupApproved trị giá 100 credit, số dư và tổng credit nạp tăng 100. Danh sách thanh toán Admin và doanh thu trả HTTP 200. API chi tiết từng giao dịch trả HTTP 500. Đợt này chưa sửa API đó.
+- Giữ biên nhận thao tác trong thư mục bảo vệ trên VPS. Đã gỡ chương trình tạm khỏi container đang chạy và dọn database cùng bản sao backup thử trên local.

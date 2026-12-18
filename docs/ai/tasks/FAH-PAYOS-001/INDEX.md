@@ -4,7 +4,7 @@
 
 Approved 2026-12-17. Base `22d5aea677bcaad2d87d336ee16f225b40939256`. Implementation and tests run in the separate `fix/payos-key-recovery-20261217` checkout. Existing changes in the main checkout remain outside this task. No product endpoint, payment transition, credit logic, or schema change is part of this release.
 
-The production endpoint responded HTTP 530 / Cloudflare 1033 and SSH to the last confirmed endpoint timed out twice. Operations against production are blocked pending access. The earlier release identifies an intended rollback target. Image availability and actual compatibility on the live host still need verification. Independent security/payment review is required before production rollout.
+Production was unreachable during local implementation with HTTP 530 / Cloudflare 1033 and two SSH timeouts. SSH access was later restored through the new endpoint. Independent security/payment review and production provisioning are still required before rolling out the deployment safeguards.
 
 ## 1. Recover PayOS using the existing admin API
 
@@ -49,3 +49,18 @@ Check whether production has Google Forms submission evidence outside SQL before
 - Shell simulations cover wrong volume, failed candidate check, failed backup, failed post-check, and success. Backup simulations cover missing mount, SQL failure, key ring drift, and successful package decryption with digest verification.
 - A local, read-only CLI check refused the existing DB with pending migrations, the wrong expected database, and a missing key directory. The command did not create the missing directory. The attempted isolated SQL setup/cleanup sequence was rejected by command policy. The HTTP test uses InMemory, so SQL restore rehearsal remains open.
 - Production PayOS write, restore drill, off-server storage provisioning, periodic backup/alerts, certificate installation and live payment verification remain blocked or not run.
+
+## Production recovery on 2026-12-17
+
+- Updated the GitHub Environment production host and verified the existing pinned ECDSA fingerprint against the new endpoint. The workflow's fingerprint already matched. No release was pushed, triggered, or deployed as part of the recovery.
+- Created a paired SQL and key-ring backup with native checksum verification on the VPS. Successfully restored a protected temporary copy on local SQL Server and rehearsed restoring only the original PayOS settings row. The local database and backup copy were removed after verification.
+- Verified the supplied PayOS credentials against an existing signed merchant response. Updated only the PayOS settings through the existing Admin API. An independent Admin session read HTTP 200 after the previous HTTP 500. SQL confirmed both protected values changed and that the other settings were preserved. The payment history response was unchanged.
+- Read-only reconciliation found one PayOS-signed paid order still pending locally. The other six pending orders could not be verified. No order, credit balance or webhook was changed for reconciliation. A live new payment test remains open.
+- The off-server backup configuration was absent on the VPS during verification. Deploying the guard release still requires provisioning that backup destination, the restore exercise for that destination, and independent release review.
+
+## One-order production reconciliation on 2026-12-18
+
+- Verified exactly one 2,000 VND pending PayOS order against a signed merchant response. Provider order and payment link identifiers matched, the amount was paid in full, and SQL showed no credit ledger entry referencing the order.
+- Rehearsed two concurrent runs against an isolated SQL Server restore. One run applied 100 credit and the other observed the existing settlement. The production operation applied the same one-order transaction under the account lock using the existing credit service. It recorded approval without creating webhook metadata.
+- Independently verified Paid / Approved, one TopupApproved ledger entry for 100 credit, and a 100-credit increase in balance and total deposited. Admin payment list and revenue returned HTTP 200. The individual payment detail API returned HTTP 500. That API was not changed.
+- Retained the protected operation receipt on the VPS. Removed the temporary executable from the running container and cleaned up the local SQL clone and backup copy.

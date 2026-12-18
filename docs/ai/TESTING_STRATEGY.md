@@ -49,6 +49,13 @@ Use integration tests for:
 
 See [QUALITY_GATES](agent/QUALITY_GATES.md) for the required runtime, browser and Done gates. The cases below add domain coverage without redefining those gates.
 
+#### Production Admin smoke account
+
+- Sign in as `admin@formauto.local` at [FormAuto Hub production](https://formautohub.servertun.pp.ua/login). Use this account for authorized smoke checks that require the `Admin` role.
+- On the original Windows workspace, retrieve the password privately from the locally ignored archive `artifacts/reports/ui-refinement-2026-10-28/baseline-public/app/smoke-debug.mjs`. The password is on the line immediately after the account email. The archived script targets localhost. Obtain the password from the account owner when the archive is unavailable.
+- Confirm `POST /api/auth/login` returns HTTP 200 with role `Admin` and `GET /api/admin/packages` returns HTTP 200. Keep the data checks read-only and sign out of the test session afterward.
+- Verified on 2026-12-13 against production release `22d5aea`. The login and Admin package check passed, and the test session's refresh token was revoked after the smoke test.
+
 ### Session-expiry Regression Checks
 
 For changes to frontend authentication/session handling:
