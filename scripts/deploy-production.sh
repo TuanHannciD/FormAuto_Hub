@@ -102,14 +102,17 @@ if services["formauto-api"].get("environment", {}).get("DataProtection__KeysPath
 ' "$key_volume" "$sql_volume" "$key_directory"
 
 # These are non-secret settings. The encryption private key stays off the VPS.
-backup_config="${FORMAUTO_BACKUP_CONFIG:-/etc/formauto/backup.env}"
+backup_config="${FORMAUTO_BACKUP_CONFIG:-$deploy_state_dir/backup.env}"
+if [[ -z "${FORMAUTO_BACKUP_CONFIG:-}" && ( -e /etc/formauto/backup.env || -L /etc/formauto/backup.env ) ]]; then
+  backup_config=/etc/formauto/backup.env
+fi
 if [[ ! -r "$backup_config" ]]; then
-  echo "Preflight failed: provision the off-server backup destination and public recipient first." >&2
+  echo "Preflight failed: provision the backup destination and public recipient first." >&2
   exit 1
 fi
 while IFS='=' read -r name value || [[ -n "$name" ]]; do
   case "$name" in
-    APP_DB|BACKUP_ROOT|BACKUP_DESTINATION|BACKUP_RECIPIENT) export "$name=$value" ;;
+    APP_DB|BACKUP_ROOT|BACKUP_DESTINATION|BACKUP_RECIPIENT|BACKUP_STORAGE) export "$name=$value" ;;
     ''|\#*) ;;
     *) echo "Preflight failed: invalid backup settings." >&2; exit 1 ;;
   esac

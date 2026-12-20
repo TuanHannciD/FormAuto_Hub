@@ -6,8 +6,9 @@ umask 077
 : "${DEPLOY_PATH:?Set the existing FormAuto Hub deployment directory}"
 : "${APP_DB:?Set the confirmed FormAuto Hub SQL database name}"
 : "${BACKUP_ROOT:?Set the private backup staging directory}"
-: "${BACKUP_DESTINATION:?Set the approved external backup mount}"
+: "${BACKUP_DESTINATION:?Set the approved backup directory}"
 : "${BACKUP_RECIPIENT:?Set the full fingerprint of the backup encryption public key}"
+backup_storage="${BACKUP_STORAGE:-mounted}"
 
 if [[ ! "$APP_DB" =~ ^[A-Za-z0-9_]{1,128}$ ]] ||
    [[ ! "$BACKUP_RECIPIENT" =~ ^[A-Fa-f0-9]{40}$ ]] ||
@@ -21,11 +22,29 @@ if [[ ! -d "$BACKUP_ROOT" || ! -O "$BACKUP_ROOT" || "$(stat -c '%a' "$BACKUP_ROO
   exit 1
 fi
 
-# The operator mounts the approved destination. Refuse to fall back to the VPS disk.
-if ! mountpoint -q "$BACKUP_DESTINATION"; then
-  echo "The external backup destination is not mounted." >&2
-  exit 1
-fi
+check_backup_destination() {
+  case "$backup_storage" in
+    vps)
+      if [[ ! -d "$BACKUP_DESTINATION" || -L "$BACKUP_DESTINATION" || ! -O "$BACKUP_DESTINATION" ||
+            "$(stat -c '%a' "$BACKUP_DESTINATION")" != 700 || ! -w "$BACKUP_DESTINATION" ]]; then
+        echo "VPS backup destination must be a writable owner-only directory." >&2
+        return 1
+      fi
+      ;;
+    mounted)
+      if ! mountpoint -q "$BACKUP_DESTINATION"; then
+        echo "The external backup destination is not mounted." >&2
+        return 1
+      fi
+      ;;
+    *)
+      echo "Invalid backup storage mode. Use vps or mounted." >&2
+      return 1
+      ;;
+  esac
+}
+
+check_backup_destination
 
 exec 9>"$DEPLOY_PATH/.deploy/backup.lock"
 if ! flock -n 9; then
@@ -92,16 +111,24 @@ printf 'backup=%s\nrelease=%s\ndatabase=%s\ncreated_utc=%s\n' \
   "$backup_id" "$release" "$APP_DB" "$(date -u +%FT%TZ)" > "$staging/manifest.txt"
 (cd "$staging" && sha256sum -- database.bak keys/key-*.xml manifest.txt sql-backup.log > SHA256SUMS)
 
-if ! mountpoint -q "$BACKUP_DESTINATION" || [[ -e "$package" || -e "$package.partial" ]]; then
-  echo "The destination is unavailable or this backup name already exists." >&2
+check_backup_destination
+if [[ -e "$package" || -e "$package.partial" ]]; then
+  echo "This backup name already exists." >&2
   exit 1
 fi
 
 tar -czf - -C "$staging" database.bak keys manifest.txt SHA256SUMS sql-backup.log |
   gpg --no-options --batch --no-tty --trust-model always --recipient "$BACKUP_RECIPIENT" \
     --output "$package.partial" --encrypt
+if [[ "$backup_storage" == vps ]]; then
+  sync -f "$package.partial"
+fi
 mv -T --no-clobber "$package.partial" "$package"
+test -s "$package"
 test ! -e "$package.partial"
+if [[ "$backup_storage" == vps ]]; then
+  sync -f "$BACKUP_DESTINATION"
+fi
 
 # Remove only the files created and named by this successful job.
 docker exec "$sql" rm -- "$sql_dir/database.bak"
