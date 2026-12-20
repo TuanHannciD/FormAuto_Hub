@@ -1,6 +1,6 @@
 # DEPLOYMENT_GUIDE — FormAuto Hub Production Deployment
 
-**Last updated:** 2026-12-17 | **Phase:** Production CI/CD foundation
+**Last updated:** 2026-12-21 | **Phase:** Production CI/CD foundation
 
 ## Contents
 
@@ -32,11 +32,11 @@
 
 ## Current server connection
 
-The current FormAuto Hub VPS address is `113.168.183.82`, confirmed by the user on 2026-12-17. Read-only access was verified using SSH user `deploy` on port `1122`. Local diagnostics resolve the existing Windows variables `CASHBACK_VPS_HOST`, `CASHBACK_VPS_USER`, `CASHBACK_VPS_SSH_PORT`, and `CASHBACK_VPS_SSH_KEY`; these legacy names are retained. Use `.agents/skills/formauto-server-debugger/SKILL.md` for bounded production reads.
+The current FormAuto Hub VPS address is `123.26.196.169`, confirmed by the user on 2026-12-18. Read-only access was verified using SSH user `deploy` on port `1122`. Local diagnostics resolve the existing Windows variables `CASHBACK_VPS_HOST`, `CASHBACK_VPS_USER`, `CASHBACK_VPS_SSH_PORT`, and `CASHBACK_VPS_SSH_KEY`; these legacy names are retained. Use `.agents/skills/formauto-server-debugger/SKILL.md` for bounded production reads.
 
 The latest explicit user-confirmed endpoint takes precedence over stale local environment values. Report any mismatch and use a session-only host override as shown in the skill; do not silently change persisted Windows settings. This confirmation date does not indicate when the IP changed.
 
-The first-time setup examples below use the documentation-only address `203.0.113.10`; substitute the configured host and SSH port for real commands. GitHub Environment `production` must separately have `DEPLOY_HOST=113.168.183.82` and `DEPLOY_PORT=1122`. Editing this document or a Windows variable does not update GitHub settings. Verify `DEPLOY_SSH_FINGERPRINT` for the new endpoint before deployment; do not disable host verification.
+The first-time setup examples below use the documentation-only address `203.0.113.10`; substitute the configured host and SSH port for real commands. GitHub Environment `production` must separately have `DEPLOY_HOST=123.26.196.169` and `DEPLOY_PORT=1122`. Editing this document or a Windows variable does not update GitHub settings. Verify `DEPLOY_SSH_FINGERPRINT` for the new endpoint before deployment; do not disable host verification.
 
 Ordinary diagnostics do not read secrets. Explicit application-configuration recovery to local uses `.agents/skills/formauto-server-debugger/references/LOCAL_CONFIGURATION_RECOVERY.md`. Keep production SQL/JWT/deploy credentials separate from local runtime, and never commit recovered secrets. See `ENVIRONMENT_SETUP.md` for local destinations and validation boundaries.
 
@@ -344,7 +344,9 @@ cat /home/deploy/FormAuto_Hub/.deploy/current-release
 docker compose -f /home/deploy/FormAuto_Hub/docker-compose.prod.yml ps
 ```
 
-The deploy script fetches Compose from the exact release commit, pulls API/Web images by SHA, runs Compose with health wait, smoke-checks local API/Web, then writes `.deploy/current-release`.
+The deploy script uses Compose from the exact release commit. Before replacing containers, it verifies volume mappings, tests decryption with the candidate API and writes an encrypted SQL and key-ring backup to the configured VPS backup directory. After replacing containers, the script checks API and web health and runs decryption again before writing `.deploy/current-release`.
+
+On the current VPS, the workflow reads `.deploy/backup.env` under `DEPLOY_PATH` and writes archives to `/home/deploy/formauto-backups/predeploy/archives`. After one-time setup, `git push origin main` triggers CI and deployment without a running Windows machine or a per-release sudo prompt. Local VPS backups support recovery from deployment errors. Recovery from server or disk loss requires a separate off-server copy. See [backup setup and release evidence](tasks/FAH-PAYOS-001/INDEX.md).
 
 ## Data Protection key persistence
 

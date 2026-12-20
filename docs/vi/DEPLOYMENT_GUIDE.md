@@ -1,6 +1,6 @@
 # DEPLOYMENT_GUIDE — FormAuto Hub Production Deployment
 
-**Cập nhật lần cuối:** 2026-12-17 | **Phase:** Production CI/CD foundation
+**Cập nhật lần cuối:** 2026-12-21 | **Phase:** Production CI/CD foundation
 
 ## Mục lục
 
@@ -32,11 +32,11 @@
 
 ## Kết nối server hiện tại
 
-IP hiện tại của VPS FormAuto Hub là `113.168.183.82`, do người dùng xác nhận ngày 17/12/2026. Đã kiểm chứng kết nối chỉ đọc qua SSH bằng user `deploy` trên cổng `1122`. Chẩn đoán từ local đọc các biến Windows hiện có: `CASHBACK_VPS_HOST`, `CASHBACK_VPS_USER`, `CASHBACK_VPS_SSH_PORT` và `CASHBACK_VPS_SSH_KEY`; giữ nguyên các tên cũ này. Dùng `.agents/skills/formauto-server-debugger/SKILL.md` để đọc trạng thái production có giới hạn.
+IP hiện tại của VPS FormAuto Hub là `123.26.196.169`, do người dùng xác nhận ngày 18/12/2026. Đã kiểm chứng kết nối chỉ đọc qua SSH bằng user `deploy` trên cổng `1122`. Chẩn đoán từ local đọc các biến Windows hiện có: `CASHBACK_VPS_HOST`, `CASHBACK_VPS_USER`, `CASHBACK_VPS_SSH_PORT` và `CASHBACK_VPS_SSH_KEY`; giữ nguyên các tên cũ này. Dùng `.agents/skills/formauto-server-debugger/SKILL.md` để đọc trạng thái production có giới hạn.
 
 Endpoint được người dùng xác nhận mới nhất được ưu tiên hơn biến môi trường local đã cũ. Báo chênh lệch và dùng host trong biến của riêng phiên làm việc theo skill; không tự sửa cấu hình Windows lưu lâu dài. Ngày xác nhận này không phải ngày đổi IP.
 
-Ví dụ setup lần đầu bên dưới dùng địa chỉ minh họa `203.0.113.10`; thay bằng host và SSH port đã cấu hình khi chạy thật. GitHub Environment `production` cần có riêng `DEPLOY_HOST=113.168.183.82` và `DEPLOY_PORT=1122`. Sửa tài liệu hoặc biến Windows không tự cập nhật GitHub settings. Xác minh `DEPLOY_SSH_FINGERPRINT` cho endpoint mới trước khi deploy; không tắt xác minh host.
+Ví dụ setup lần đầu bên dưới dùng địa chỉ minh họa `203.0.113.10`; thay bằng host và SSH port đã cấu hình khi chạy thật. GitHub Environment `production` cần có riêng `DEPLOY_HOST=123.26.196.169` và `DEPLOY_PORT=1122`. Sửa tài liệu hoặc biến Windows không tự cập nhật GitHub settings. Xác minh `DEPLOY_SSH_FINGERPRINT` cho endpoint mới trước khi deploy; không tắt xác minh host.
 
 Chẩn đoán thông thường không đọc secrets. Khi người dùng yêu cầu rõ việc khôi phục cấu hình ứng dụng về local, dùng `.agents/skills/formauto-server-debugger/references/LOCAL_CONFIGURATION_RECOVERY.md`. Tách SQL/JWT/deploy credentials của production khỏi runtime local và không commit secrets đã khôi phục. Xem `ENVIRONMENT_SETUP.md` về vị trí cấu hình local và giới hạn xác minh.
 
@@ -344,7 +344,9 @@ cat /home/deploy/FormAuto_Hub/.deploy/current-release
 docker compose -f /home/deploy/FormAuto_Hub/docker-compose.prod.yml ps
 ```
 
-Deploy script lấy Compose từ đúng commit release, pull API/Web image theo SHA, chạy Compose với health wait, smoke check API/Web localhost, rồi ghi `.deploy/current-release`.
+Script deploy dùng Compose từ đúng commit release. Trước khi thay container, script đối chiếu volume, thử giải mã bằng image API ứng viên và ghi gói SQL cùng bộ khóa đã mã hóa vào kho backup trên VPS. Sau khi thay container, script kiểm tra lại API, web và khả năng giải mã rồi mới ghi `.deploy/current-release`.
+
+Trên VPS hiện tại, workflow đọc cấu hình `.deploy/backup.env` dưới `DEPLOY_PATH` và ghi gói vào `/home/deploy/formauto-backups/predeploy/archives`. Sau khi thiết lập một lần, `git push origin main` kích hoạt CI và deploy mà không cần bật Windows hay nhập sudo cho từng lần. Backup trên cùng VPS giúp phục hồi sau lỗi triển khai. Bản sao ngoài VPS vẫn cần để phục hồi khi mất máy hoặc ổ đĩa. Xem [cấu hình backup và bằng chứng release](tasks/FAH-PAYOS-001/INDEX.md).
 
 ## Lưu bền vững Data Protection key
 

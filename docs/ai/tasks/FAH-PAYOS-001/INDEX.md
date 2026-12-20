@@ -2,9 +2,9 @@
 
 ## Scope and ownership
 
-Approved 2026-12-17. Base `22d5aea677bcaad2d87d336ee16f225b40939256`. Implementation and tests run in the separate `fix/payos-key-recovery-20261217` checkout. Existing changes in the main checkout remain outside this task. No product endpoint, payment transition, credit logic, or schema change is part of this release.
+Approved 2026-12-17. Base `22d5aea677bcaad2d87d336ee16f225b40939256`. Implementation and tests initially ran in the separate `fix/payos-key-recovery-20261217` checkout. Existing changes in the main checkout remain outside this task. No product endpoint, payment transition, credit logic, or schema change is part of this release.
 
-Production was unreachable during local implementation with HTTP 530 / Cloudflare 1033 and two SSH timeouts. SSH access was later restored through the new endpoint. Independent security/payment review and production provisioning are still required before rolling out the deployment safeguards.
+Production was unreachable during local implementation with HTTP 530 / Cloudflare 1033 and two SSH timeouts. SSH access was later restored through the new endpoint. The production rollout is recorded below. Independent security/payment review was not recorded in this task.
 
 ## 1. Recover PayOS using the existing admin API
 
@@ -20,14 +20,15 @@ The candidate API command `--verify-protected-data` exits before serving HTTP or
 
 The deploy script compares candidate named volumes against running SQL and API mounts, checks decryption and migrations in the candidate image, creates a verified encrypted SQL/key bundle, replaces the API and web via Compose, then repeats decryption before recording the accepted release. A failed post-check can leave the new containers running while `.deploy/current-release` still identifies the last accepted release. Inspect image labels. Roll back the image only once the previous release's schema and active key compatibility are verified. Keep both volumes untouched.
 
-Host prerequisites: Docker Compose, Python 3, GNU utilities and GnuPG. Provision `/etc/formauto/backup.env` as a protected operator-owned text file with literal `NAME=value` lines:
+Host prerequisites: Docker Compose, Python 3, GNU utilities and GnuPG. The current VPS uses `.deploy/backup.env` under `DEPLOY_PATH`, owned by the deploy account with mode 0600. An explicit `FORMAUTO_BACKUP_CONFIG` takes precedence. Otherwise, `/etc/formauto/backup.env` takes precedence when present. The config contains literal `NAME=value` lines:
 
 - `APP_DB` is the independently confirmed production database name.
 - `BACKUP_ROOT` is an existing directory owned by the deploy user with mode 0700.
-- `BACKUP_DESTINATION` is the approved off-server storage mounted at the specified path. Confirm the actual mount source, access permissions, capacity, retention and alerting independently. A local bind mount does not provide off-server durability.
+- `BACKUP_STORAGE=vps` allows a regular destination directory owned by the deploy account with mode 0700. `BACKUP_STORAGE=mounted` requires a destination mount and is the default if unset.
+- `BACKUP_DESTINATION` is the configured archive directory. The current VPS uses `/home/deploy/formauto-backups/predeploy/archives` and stages at `/home/deploy/formauto-backups/predeploy/staging`. Store archives outside the SQL and Data Protection volumes.
 - `BACKUP_RECIPIENT` is the full fingerprint of the approved encryption public key in the deploy user's GnuPG keyring. Keep the private decryption key elsewhere.
 
-The backup script uses SQL `COPY_ONLY, CHECKSUM` and `RESTORE VERIFYONLY`, snapshots the data-protection keys with SHA-256 comparisons before and after the SQL backup, and encrypts the archive before publishing it. It checks the destination mount and exits with failure rather than counting an incomplete archive. Failure may leave protected staging files. Keep the previous good backup and inspect the staged failure privately. The archive covers SQL and key XML. Runtime config, certificate private keys and any Google submission evidence files need separately protected copies tied to the same recovery record.
+The backup script uses SQL `COPY_ONLY, CHECKSUM` and `RESTORE VERIFYONLY`, snapshots the data-protection keys with SHA-256 comparisons before and after the SQL backup, and encrypts the archive before publishing it. It checks the destination before backup and before writing the archive. It publishes the final filename only after successful encryption. Failure may leave protected staging files. Keep the previous good backup and inspect the staged failure privately. The archive covers SQL and key XML. Runtime config, certificate private keys and any Google submission evidence files need separately protected copies tied to the same recovery record.
 
 For periodic backups, provision an operator-owned systemd service with the same config as an environment file and an immutable reviewed copy of the backup script. Set `DEPLOY_PATH` separately. Choose timer cadence from the agreed recovery point objective, and send failures to a monitored alert destination. The deploy already invokes the backup script before replacing containers. The schedule, external mount and alert receiver are environment decisions, not installed or verified by this branch.
 
@@ -64,3 +65,18 @@ Check whether production has Google Forms submission evidence outside SQL before
 - Rehearsed two concurrent runs against an isolated SQL Server restore. One run applied 100 credit and the other observed the existing settlement. The production operation applied the same one-order transaction under the account lock using the existing credit service. It recorded approval without creating webhook metadata.
 - Independently verified Paid / Approved, one TopupApproved ledger entry for 100 credit, and a 100-credit increase in balance and total deposited. Admin payment list and revenue returned HTTP 200. The individual payment detail API returned HTTP 500. That API was not changed.
 - Retained the protected operation receipt on the VPS. Removed the temporary executable from the running container and cleaned up the local SQL clone and backup copy.
+
+## Production release on 2026-12-20 (ICT)
+
+- Release `afa11925509a3b6ababa07da978f61d8824e7b1f` includes the payment detail fix `bbc49a1`. EF Core could not translate a duplicate ID predicate applied after constructing the response DTO. The fix keeps the ID filter on the payment record before projection. It adds no database migration.
+- Before deployment, two unreadable OAuth values from one legacy NCKH binding were cleared with user approval. The account, Google sign-in identity and survey data were preserved. The candidate preflight reported two readable PayOS values, one readable AI value and no stored Google OAuth tokens.
+- The second [production workflow attempt](https://github.com/TuanHannciD/FormAuto_Hub/actions/runs/50220053390/attempts/2) succeeded. The workflow wrote an encrypted SQL and key-ring archive to the temporary Windows destination. The deployment archive was opened on Windows and its checksums verified. An earlier archive from the same destination was restored and checked on isolated local SQL Server.
+- After removing the temporary `/etc/formauto/backup.env` and closing the Windows bridge, API, web and SQL were healthy on the intended release. The reconciled 2,000 VND / 100-credit order returned HTTP 200 with Paid / Approved. A missing ID returned 404 and an unauthenticated detail request returned 401. Admin payment list, PayOS settings and revenue returned 200.
+- A new live payment/webhook test and reconciliation of the six remaining pending orders were outside this release verification. The next deployment requires a configured off-server backup destination. Permanent storage, backup scheduling and Data Protection certificate activation remain outstanding.
+
+## VPS-local pre-deployment backup on 2026-12-21 (ICT)
+
+- The deployment policy now uses an encrypted SQL and key-ring backup on the VPS before each release. The current VPS was provisioned once with a deploy-owned mode 0600 file at `.deploy/backup.env` and mode 0700 staging and archive directories. Routine deploys need only a push after CI passes and the existing release checks succeed.
+- Verified the new script against the running release without replacing containers. It produced a mode 0600 archive, passed SQL native verification, and was decrypted successfully for an independent archive checksum check. The verification copies were removed. The running app returned Healthy and passed the protected data checks.
+- Simulation checks covered successful VPS backup and refusal to replace the running containers when directory permissions were unsafe, the configured mounted destination was absent, or encryption failed. The first release through the revised GitHub workflow remains pending a push.
+- The VPS keeps every completed archive under the archive directory. Schedule and retention for a separate off-server copy remain open. The VPS-local archive alone will not survive loss of the VPS or its disk.

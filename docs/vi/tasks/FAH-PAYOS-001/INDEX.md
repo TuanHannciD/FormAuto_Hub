@@ -2,9 +2,9 @@
 
 ## Phạm vi và hiện trạng
 
-Phương án được duyệt ngày 17/12/2026. Base `22d5aea677bcaad2d87d336ee16f225b40939256`. Code và kiểm thử nằm trong checkout riêng `fix/payos-key-recovery-20261217`. Giữ các chỉnh sửa đã có ở checkout main. Release này không thay endpoint sản phẩm, trạng thái thanh toán, cơ chế cộng credit hay schema.
+Phương án được duyệt ngày 17/12/2026. Base `22d5aea677bcaad2d87d336ee16f225b40939256`. Code và kiểm thử ban đầu thực hiện trong checkout riêng `fix/payos-key-recovery-20261217`. Giữ các chỉnh sửa đã có ở checkout main. Release này không thay endpoint sản phẩm, trạng thái thanh toán, cơ chế cộng credit hay schema.
 
-Khi phát triển local, production trả HTTP 530 / Cloudflare 1033 và SSH timeout hai lần. Sau đó đã truy cập lại qua địa chỉ VPS mới. Vẫn cần review độc lập các thay đổi bảo mật và thanh toán, cùng cấu hình hạ tầng, trước khi đưa các lớp bảo vệ deploy lên production.
+Khi phát triển local, production trả HTTP 530 / Cloudflare 1033 và SSH timeout hai lần. Sau đó đã truy cập lại qua địa chỉ VPS mới. Kết quả triển khai production nằm ở cuối hồ sơ. Đợt này chưa ghi nhận review độc lập cho thay đổi bảo mật và thanh toán.
 
 ## 1. Khôi phục PayOS qua API Admin hiện có
 
@@ -20,14 +20,15 @@ Lệnh kiểm tra của API `--verify-protected-data` thoát trước khi mở H
 
 Script deploy so volume trong Compose chuẩn bị chạy với volume đang gắn vào API và SQL, chạy kiểm tra giải mã và migration bằng image ứng viên, tạo bộ backup SQL/key được kiểm checksum và mã hóa, tạo lại container qua Compose rồi kiểm giải mã lần nữa trước khi ghi release được nghiệm thu. Nếu kiểm tra sau deploy lỗi, container mới có thể đang chạy trong khi `.deploy/current-release` vẫn ghi release đã nghiệm thu gần nhất. Kiểm tra nhãn image thực tế. Chỉ rollback image sau khi xác nhận image cũ đọc được schema và các khóa hiện dùng. Giữ nguyên cả hai volume.
 
-Hạ tầng cần Docker Compose, Python 3, công cụ GNU và GnuPG. Người vận hành tạo `/etc/formauto/backup.env` với quyền phù hợp và các dòng `TÊN=giá_trị` theo đúng tên biến sau:
+Hạ tầng cần Docker Compose, Python 3, công cụ GNU và GnuPG. VPS hiện tại dùng `.deploy/backup.env` dưới `DEPLOY_PATH`, thuộc tài khoản deploy với mode 0600. `FORMAUTO_BACKUP_CONFIG` chỉ định file khác nếu đã đặt. Nếu biến này chưa đặt và `/etc/formauto/backup.env` tồn tại, script ưu tiên file đó. File cấu hình có các dòng `TÊN=giá_trị` theo đúng tên biến sau:
 
 - `APP_DB` là tên DB production đã đối chiếu độc lập.
 - `BACKUP_ROOT` là thư mục staging có sẵn, thuộc tài khoản deploy và mode 0700.
-- `BACKUP_DESTINATION` là đường dẫn mount kho lưu trữ đã chọn ngoài VPS. Kiểm tra nguồn mount, quyền, dung lượng, thời hạn lưu và cảnh báo. Bind mount ngay trên VPS không bảo vệ được trước sự cố mất VPS.
+- `BACKUP_STORAGE=vps` cho phép lưu gói trong thư mục thật thuộc tài khoản deploy, mode 0700. `BACKUP_STORAGE=mounted` yêu cầu đích là mount và là mặc định nếu bỏ biến này.
+- `BACKUP_DESTINATION` là đích lưu đã cấu hình. Trên VPS này dùng `/home/deploy/formauto-backups/predeploy/archives`. Thư mục staging là `/home/deploy/formauto-backups/predeploy/staging`. Không lưu archive vào volume SQL hoặc volume Data Protection.
 - `BACKUP_RECIPIENT` là fingerprint đầy đủ của khóa công khai mã hóa backup đã duyệt, được nhập vào GnuPG keyring của tài khoản deploy. Khóa riêng để mở backup lưu nơi khác.
 
-Script dùng SQL `COPY_ONLY, CHECKSUM` và `RESTORE VERIFYONLY`, kiểm SHA-256 bộ khóa trước/sau bản SQL, rồi mã hóa gói trước khi xuất ra nơi lưu. Script kiểm tra mount đích và báo lỗi nếu gói chưa hoàn tất. Khi lỗi có thể còn bản staging với quyền hạn chế. Giữ bản backup tốt trước đó và đọc log staging qua kênh bảo mật. Gói hiện bao gồm SQL và key XML. Cần sao lưu cấu hình runtime, khóa riêng chứng chỉ và file bằng chứng Google riêng theo cùng hồ sơ phục hồi.
+Script dùng SQL `COPY_ONLY, CHECKSUM` và `RESTORE VERIFYONLY`, kiểm SHA-256 bộ khóa trước/sau bản SQL, rồi mã hóa gói trước khi xuất ra nơi lưu. Script kiểm tra đích trước khi tạo backup và trước khi ghi gói. Gói chỉ mang tên cuối cùng sau khi mã hóa thành công. Khi lỗi có thể còn bản staging với quyền hạn chế. Giữ bản backup tốt trước đó và đọc log staging qua kênh bảo mật. Gói hiện bao gồm SQL và key XML. Cần sao lưu cấu hình runtime, khóa riêng chứng chỉ và file bằng chứng Google riêng theo cùng hồ sơ phục hồi.
 
 Để chạy định kỳ, cấu hình systemd service do người vận hành quản lý. Dùng file cấu hình trên làm environment file, chạy bản script đã review cố định phiên bản, và đặt riêng `DEPLOY_PATH`. Chốt nhịp timer theo mức mất dữ liệu chấp nhận được và gửi lỗi tới kênh có người theo dõi. Script deploy đã gọi backup trước khi tạo lại container. Lịch, mount ngoài VPS và nơi nhận cảnh báo phụ thuộc hạ tầng, chưa được cài hay kiểm chứng bởi nhánh này.
 
@@ -64,3 +65,18 @@ Xác minh production có file bằng chứng gửi Google Forms ngoài SQL hay k
 - Diễn tập hai lần chạy đồng thời trên bản SQL Server tách biệt. Một lần cộng 100 credit, lần còn lại nhận diện đơn đã xử lý. Tác vụ production áp dụng giao dịch cho đúng một đơn dưới khóa tài khoản, dùng service credit hiện có. Việc đối soát không ghi metadata webhook giả.
 - Xác minh độc lập trạng thái Paid / Approved, đúng một bút toán TopupApproved trị giá 100 credit, số dư và tổng credit nạp tăng 100. Danh sách thanh toán Admin và doanh thu trả HTTP 200. API chi tiết từng giao dịch trả HTTP 500. Đợt này chưa sửa API đó.
 - Giữ biên nhận thao tác trong thư mục bảo vệ trên VPS. Đã gỡ chương trình tạm khỏi container đang chạy và dọn database cùng bản sao backup thử trên local.
+
+## Triển khai production ngày 20/12/2026 (giờ Việt Nam)
+
+- Release `afa11925509a3b6ababa07da978f61d8824e7b1f` chứa bản sửa chi tiết giao dịch `bbc49a1`. EF Core không dịch được điều kiện lọc ID lặp sau khi dựng DTO trả về. Bản sửa giữ điều kiện lọc ngay trên bản ghi thanh toán trước khi dựng kết quả. Bản sửa không thêm migration.
+- Trước khi deploy, theo xác nhận của người dùng, đã gỡ hai giá trị OAuth không đọc được của một liên kết NCKH cũ. Tài khoản, định danh đăng nhập Google và dữ liệu khảo sát được giữ nguyên. Image ứng viên đọc được hai giá trị PayOS và một giá trị AI. Không còn token Google OAuth đã lưu để kiểm tra.
+- [Workflow production lần hai](https://github.com/TuanHannciD/FormAuto_Hub/actions/runs/50220053390/attempts/2) thành công. Workflow ghi gói SQL và bộ khóa đã mã hóa vào kho Windows tạm. Gói của lần deploy đã mở được trên Windows và các checksum trùng khớp. Một gói trước đó từ cùng kho tạm đã được restore và kiểm tra trên SQL Server local tách biệt.
+- Sau khi gỡ `/etc/formauto/backup.env` và đóng cầu nối Windows, API, web và SQL đều hoạt động tốt trên đúng release. Chi tiết đơn đã đối soát 2.000₫ / 100 credit trả HTTP 200 với trạng thái Paid / Approved. Mã không tồn tại trả 404 và yêu cầu chưa đăng nhập trả 401. API danh sách thanh toán, cấu hình PayOS và doanh thu trả 200.
+- Ca thanh toán/webhook mới và việc đối soát sáu đơn chờ còn lại nằm ngoài lượt nghiệm thu release này. Trước lần deploy tiếp theo cần cấu hình một đích backup ngoài VPS. Kho dài hạn, lịch sao lưu và việc bật chứng chỉ Data Protection vẫn chưa được triển khai.
+
+## Sao lưu ngay trên VPS trước deploy ngày 21/12/2026
+
+- Quy trình deploy chuyển sang tạo gói SQL cùng bộ khóa đã mã hóa ngay trên VPS trước mỗi release. Đã thiết lập một lần file `.deploy/backup.env` có mode 0600 và thư mục staging, archive có mode 0700, đều thuộc tài khoản deploy. Lần triển khai thông thường chỉ cần push khi CI và các bước kiểm tra release đều qua.
+- Đã chạy script mới đối với release đang hoạt động mà không thay container. Script tạo gói mode 0600, SQL kiểm tra backup thành công và gói mở được để đối chiếu checksum độc lập. Đã dọn các bản sao kiểm chứng. API vẫn trả Healthy và qua bước kiểm tra giải mã.
+- Mô phỏng xác nhận luồng sao lưu VPS thành công và không thay container khi quyền thư mục sai, kho ở chế độ mount chưa được gắn hoặc mã hóa thất bại. Lần chạy workflow GitHub đầu tiên qua quy trình mới còn chờ push.
+- VPS giữ các file backup hoàn chỉnh trong thư mục archive. Lịch sao chép và thời hạn giữ bản ngoài VPS chưa được thiết lập. Nếu mất VPS hoặc ổ đĩa thì gói lưu cùng máy có thể mất theo.
